@@ -82,12 +82,20 @@ export const sanitizeEmail = (email: string): string => {
 /**
  * Traverse the tree and get all emails of managers/people with reportees
  */
-export function getAllEmails(nodes: EmployeeReportee[]): string[] {
+export function getAllEmails(nodes: EmployeeReportee[], matchedEmails?: Set<string>): string[] {
   const emails: string[] = [];
   function traverse(node: EmployeeReportee) {
-    if (node.reportees && node.reportees.length > 0) {
+    const hasChildren = Boolean(
+      (node.reportees && node.reportees.length > 0) || (node.reporteesCount && node.reporteesCount > 0)
+    );
+    if (hasChildren) {
+      if (matchedEmails && matchedEmails.has(node.email)) {
+        return;
+      }
       emails.push(node.email);
-      node.reportees.forEach(traverse);
+      if (node.reportees) {
+        node.reportees.forEach(traverse);
+      }
     }
   }
   nodes.forEach(traverse);
@@ -96,9 +104,11 @@ export function getAllEmails(nodes: EmployeeReportee[]): string[] {
 
 export function filterTree(
   nodes: EmployeeReportee[],
-  query: string
+  query: string,
+  exactEmail?: string | null
 ): { filtered: EmployeeReportee[]; matchedEmails: Set<string> } {
   const lowercaseQuery = query.toLowerCase().trim();
+  const normalizedExactEmail = exactEmail?.toLowerCase().trim();
   const matchedEmails = new Set<string>();
 
   if (!nodes) {
@@ -117,11 +127,12 @@ export function filterTree(
     const emailStr = (node.email || "").toLowerCase();
     const deptStr = (node.department || "").toLowerCase();
 
-    const matchesSelf =
-      computedName.includes(lowercaseQuery) ||
-      displayNameStr.includes(lowercaseQuery) ||
-      emailStr.includes(lowercaseQuery) ||
-      deptStr.includes(lowercaseQuery);
+    const matchesSelf = normalizedExactEmail
+      ? emailStr === normalizedExactEmail
+      : computedName.includes(lowercaseQuery) ||
+        displayNameStr.includes(lowercaseQuery) ||
+        emailStr.includes(lowercaseQuery) ||
+        deptStr.includes(lowercaseQuery);
 
     const filteredReportees: EmployeeReportee[] = [];
     if (node.reportees) {
@@ -139,7 +150,7 @@ export function filterTree(
       }
       return {
         ...node,
-        reportees: filteredReportees,
+        reportees: matchesSelf ? (node.reportees || []) : filteredReportees,
       };
     }
 

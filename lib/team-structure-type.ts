@@ -35,10 +35,6 @@ export interface TeamCanvasProps {
   matchedEmails: Set<string>;
   focusedEmail: string | null;
   onSelectNode: (email: string) => void;
-  pan: { x: number; y: number };
-  setPan: React.Dispatch<React.SetStateAction<{ x: number; y: number }>>;
-  zoom: number;
-  setZoom: React.Dispatch<React.SetStateAction<number>>;
 }
 
 export interface TeamBreadcrumbsProps {
@@ -48,13 +44,11 @@ export interface TeamBreadcrumbsProps {
 }
 
 export interface TeamSearchProps {
-  data: EmployeeReportee[];
   flatEmployees: FlatEmployee[];
   searchQuery: string;
   setSearchQuery: (query: string) => void;
-  focusedEmail: string | null;
+  setSelectedEmployeeEmail: (email: string | null) => void;
   setFocusedEmail: (email: string | null) => void;
-  setExpandedKeys: React.Dispatch<React.SetStateAction<Set<string>>>;
   handleResetView: () => void;
 }
 
@@ -70,8 +64,4 @@ export interface TeamStructureContentProps {
   onSelectNode: (email: string) => void;
   onResetView: () => void;
   onTryAgain: () => void;
-  pan: { x: number; y: number };
-  setPan: React.Dispatch<React.SetStateAction<{ x: number; y: number }>>;
-  zoom: number;
-  setZoom: React.Dispatch<React.SetStateAction<number>>;
 }

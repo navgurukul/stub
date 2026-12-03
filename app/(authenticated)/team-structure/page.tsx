@@ -22,13 +22,11 @@ export default function TeamStructurePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedEmployeeEmail, setSelectedEmployeeEmail] = useState<string | null>(null);
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
   const [matchedEmails, setMatchedEmails] = useState<Set<string>>(new Set());
   const [focusedEmail, setFocusedEmail] = useState<string | null>(null);
   const [flatEmployees, setFlatEmployees] = useState<FlatEmployee[]>([]);
-
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
 
   const fetchTeamData = async () => {
     try {
@@ -57,18 +55,22 @@ export default function TeamStructurePage() {
 
   useEffect(() => {
     if (searchQuery.trim()) {
-      const { filtered, matchedEmails: matched } = filterTree(data, searchQuery);
+      const { filtered, matchedEmails: matched } = filterTree(
+        data,
+        searchQuery,
+        selectedEmployeeEmail
+      );
       setFilteredData(filtered);
       setMatchedEmails(matched);
 
-      const allFilteredEmails = getAllEmails(filtered);
+      const allFilteredEmails = getAllEmails(filtered, matched);
       setExpandedKeys(new Set(allFilteredEmails));
     } else {
       setFilteredData(data);
       setMatchedEmails(new Set());
       setExpandedKeys(new Set());
     }
-  }, [searchQuery, data]);
+  }, [searchQuery, selectedEmployeeEmail, data]);
 
   const handleToggle = (email: string) => {
     setExpandedKeys((prev) => {
@@ -84,21 +86,18 @@ export default function TeamStructurePage() {
 
   const handleResetView = () => {
     setSearchQuery("");
+    setSelectedEmployeeEmail(null);
     setExpandedKeys(new Set());
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
     setFocusedEmail(null);
   };
 
   const headerAction = (
     <TeamSearch
-      data={data}
       flatEmployees={flatEmployees}
       searchQuery={searchQuery}
       setSearchQuery={setSearchQuery}
-      focusedEmail={focusedEmail}
+      setSelectedEmployeeEmail={setSelectedEmployeeEmail}
       setFocusedEmail={setFocusedEmail}
-      setExpandedKeys={setExpandedKeys}
       handleResetView={handleResetView}
     />
   );
@@ -106,8 +105,8 @@ export default function TeamStructurePage() {
   return (
     <>
       <AppHeader crumbs={[{ label: "Team Structure" }]} right={headerAction} />
-      <PageWrapper className="p-0 h-[calc(100vh-2.75rem)] min-h-0">
-        <div className="h-full w-full flex flex-col relative">
+      <PageWrapper className="p-0 h-[calc(100vh-2.75rem)] min-h-0 overflow-hidden">
+        <div className="h-full min-h-0 w-full flex flex-col relative overflow-hidden">
           <div className="absolute top-4 left-6 z-10 pointer-events-auto">
             <TeamBreadcrumbs
               focusedEmail={focusedEmail}
@@ -117,7 +116,7 @@ export default function TeamStructurePage() {
           </div>
 
           {/* Main Content Area */}
-          <div className="w-full h-full flex-1 min-h-0">
+          <div className="w-full h-full flex-1 min-h-0 min-w-0 overflow-hidden">
             <TeamStructureContent
               loading={loading}
               error={error}
@@ -130,10 +129,6 @@ export default function TeamStructurePage() {
               onSelectNode={setFocusedEmail}
               onResetView={handleResetView}
               onTryAgain={fetchTeamData}
-              pan={pan}
-              setPan={setPan}
-              zoom={zoom}
-              setZoom={setZoom}
             />
           </div>
         </div>

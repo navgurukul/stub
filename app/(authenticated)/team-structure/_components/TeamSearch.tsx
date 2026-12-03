@@ -2,22 +2,20 @@
 
 import React, { useState, useMemo } from "react";
 import { Search, X, RotateCcw } from "lucide-react";
-import { EmployeeReportee, FlatEmployee, TeamSearchProps } from "@/lib/team-structure-type";
+import { FlatEmployee, TeamSearchProps } from "@/lib/team-structure-type";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
-import { getDeptStyles, getInitials, findPathToNode } from "@/lib/team-structure-utils";
+import { getDeptStyles, getInitials } from "@/lib/team-structure-utils";
 
 export function TeamSearch({
-  data,
   flatEmployees,
   searchQuery,
   setSearchQuery,
-  focusedEmail,
+  setSelectedEmployeeEmail,
   setFocusedEmail,
-  setExpandedKeys,
   handleResetView,
 }: TeamSearchProps) {
   const [searchOpen, setSearchOpen] = useState(false);
@@ -48,6 +46,7 @@ export function TeamSearch({
               placeholder="Search by name or email..."
               value={searchQuery}
               onChange={(e) => {
+                setSelectedEmployeeEmail(null);
                 setSearchQuery(e.target.value);
                 setSearchOpen(true);
               }}
@@ -58,6 +57,7 @@ export function TeamSearch({
               <button
                 onClick={() => {
                   setSearchQuery("");
+                  setSelectedEmployeeEmail(null);
                   setSearchOpen(false);
                   handleResetView();
                 }}
@@ -94,18 +94,9 @@ export function TeamSearch({
                         value={emp.email}
                         onSelect={() => {
                           setSearchQuery(emp.name);
+                          setSelectedEmployeeEmail(emp.email);
                           setFocusedEmail(emp.email);
                           setSearchOpen(false);
-
-                          const path = findPathToNode(data, emp.email);
-                          if (path) {
-                            const pathEmails = path.map(n => n.email);
-                            setExpandedKeys(prev => {
-                              const next = new Set(prev);
-                              pathEmails.forEach(email => next.add(email));
-                              return next;
-                            });
-                          }
                         }}
                         className="flex items-center gap-3 p-2.5 cursor-pointer hover:bg-secondary-background hover:text-foreground text-foreground aria-selected:bg-secondary-background aria-selected:text-foreground border-none outline-none select-none rounded-lg"
                       >
