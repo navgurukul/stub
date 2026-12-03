@@ -34,7 +34,6 @@ export default function TeamStructurePage() {
       const res = await apiClient.get<EmployeeReportee[]>(API_PATHS.MANAGERS_WITH_REPORTEES);
       const responseData = Array.isArray(res.data) ? res.data : [];
       const unifiedTree = buildTree(responseData);
-      console.log("Team structure employee tree:", unifiedTree);
       setData(unifiedTree);
       setFilteredData(unifiedTree);
 
