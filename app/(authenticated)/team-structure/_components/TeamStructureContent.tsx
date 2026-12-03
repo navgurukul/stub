@@ -18,10 +18,6 @@ export function TeamStructureContent({
   onSelectNode,
   onResetView,
   onTryAgain,
-  pan,
-  setPan,
-  zoom,
-  setZoom,
 }: TeamStructureContentProps) {
   if (loading) {
     return (
@@ -56,10 +52,6 @@ export function TeamStructureContent({
       matchedEmails={matchedEmails}
       focusedEmail={focusedEmail}
       onSelectNode={onSelectNode}
-      pan={pan}
-      setPan={setPan}
-      zoom={zoom}
-      setZoom={setZoom}
     />
   );
 }

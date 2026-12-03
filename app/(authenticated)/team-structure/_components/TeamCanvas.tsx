@@ -1,9 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { TeamCanvasProps } from "@/lib/team-structure-type";
-import { cn } from "@/lib/utils";
 import { TreeNode } from "./TreeNode";
+
+const CHART_TOP_PADDING = 120;
+const CHART_SIDE_PADDING = 48;
+const CHART_BOTTOM_PADDING = 32;
 
 export function TeamCanvas({
   filteredData,
@@ -13,96 +16,95 @@ export function TeamCanvas({
   matchedEmails,
   focusedEmail,
   onSelectNode,
-  pan,
-  setPan,
-  zoom,
-  setZoom,
 }: TeamCanvasProps) {
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const canvasRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<HTMLDivElement>(null);
+  const didCenterInitialViewRef = useRef(false);
+  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
+  const [chartSize, setChartSize] = useState({ width: 0, height: 0 });
 
-  // Handle active wheel zooming on the canvas
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const chart = chartRef.current;
+    if (!canvas || !chart) return;
 
-    const handleWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const zoomFactor = 0.05;
-      const direction = e.deltaY < 0 ? 1 : -1;
-      setZoom((prev) => {
-        const nextZoom = prev + direction * zoomFactor;
-        return Math.min(Math.max(nextZoom, 0.3), 2.0);
-      });
+    const measure = () => {
+      setCanvasSize({ width: canvas.clientWidth, height: canvas.clientHeight });
+      setChartSize({ width: chart.offsetWidth, height: chart.offsetHeight });
     };
 
-    canvas.addEventListener("wheel", handleWheel, { passive: false });
-    return () => {
-      canvas.removeEventListener("wheel", handleWheel);
-    };
-  }, [setZoom]);
+    const observer = new ResizeObserver(measure);
+    observer.observe(canvas);
+    observer.observe(chart);
+    measure();
 
-  const handleMouseDown = (e: React.MouseEvent) => {
-    const target = e.target as HTMLElement;
+    return () => observer.disconnect();
+  }, []);
+
+  const contentWidth = Math.max(
+    canvasSize.width,
+    chartSize.width + CHART_SIDE_PADDING
+  );
+  const contentHeight = Math.max(
+    canvasSize.height,
+    CHART_TOP_PADDING + chartSize.height + CHART_BOTTOM_PADDING
+  );
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
     if (
-      target.closest("button") ||
-      target.closest("input") ||
-      target.closest("a") ||
-      target.closest("select")
-    ) {
-      return;
+      !canvas ||
+      filteredData.length === 0 ||
+      chartSize.width === 0 ||
+      didCenterInitialViewRef.current
+    ) return;
+
+    if (canvas.scrollWidth > canvas.clientWidth) {
+      canvas.scrollLeft = (canvas.scrollWidth - canvas.clientWidth) / 2;
     }
-
-    setIsDragging(true);
-    setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging) return;
-    setPan({
-      x: e.clientX - dragStart.x,
-      y: e.clientY - dragStart.y,
-    });
-  };
-
-  const handleMouseUp = () => {
-    setIsDragging(false);
-  };
+    didCenterInitialViewRef.current = true;
+  }, [canvasSize.width, chartSize.width, contentWidth, filteredData.length]);
 
   return (
-    <div
-      ref={canvasRef}
-      onMouseDown={handleMouseDown}
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
-      onMouseLeave={handleMouseUp}
-      className={cn(
-        "w-full h-full relative overflow-hidden select-none",
-        isDragging ? "cursor-grabbing" : "cursor-grab"
-      )}
-    >
-      {/* Tree Transform Layer */}
+    <div className="relative h-full min-h-0 w-full min-w-0 overflow-hidden select-none">
       <div
-        style={{
-          transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-          transformOrigin: "top center",
-          transition: isDragging ? "none" : "transform 0.1s ease-out",
-        }}
-        className="absolute top-30 left-1/2 -translate-x-1/2 flex flex-row gap-10 px-12 items-start justify-center"
+        ref={canvasRef}
+        className="absolute inset-0 overflow-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {filteredData.map((rootNode) => (
-          <TreeNode
-            key={rootNode.email}
-            node={rootNode}
-            expandedKeys={expandedKeys}
-            onToggle={onToggle}
-            searchQuery={searchQuery}
-            matchedEmails={matchedEmails}
-            focusedEmail={focusedEmail}
-            onSelectNode={onSelectNode}
-          />
-        ))}
+        <div
+          className="relative"
+          style={{
+            width: contentWidth,
+            height: contentHeight,
+            minWidth: "100%",
+            minHeight: "100%",
+          }}
+        >
+          <div
+            ref={chartRef}
+            style={{
+              position: "absolute",
+              top: CHART_TOP_PADDING,
+              left: "50%",
+              width: "max-content",
+              transform: "translateX(-50%)",
+            }}
+            className="flex flex-row items-start justify-center gap-10 px-6"
+          >
+            {filteredData.map((rootNode) => (
+              <TreeNode
+                key={rootNode.email}
+                node={rootNode}
+                expandedKeys={expandedKeys}
+                onToggle={onToggle}
+                searchQuery={searchQuery}
+                matchedEmails={matchedEmails}
+                focusedEmail={focusedEmail}
+                onSelectNode={onSelectNode}
+              />
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
