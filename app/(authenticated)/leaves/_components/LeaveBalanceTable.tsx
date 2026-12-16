@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  LEAVE_TYPE_PRIORITY,
   formatLeaveDaysValue,
   isCompOffLeaveType,
   getDisplayLeaveTypeName,
@@ -21,7 +22,7 @@ import {
 
 export function LeaveBalanceTable({ balances, isLoading }: LeaveBalanceTableProps) {
   const sortedBalances = useMemo(() => {
-    const priority = ["casual leave", "wellness leave"];
+    const priority = LEAVE_TYPE_PRIORITY;
     const visibleBalances = balances.filter((balance) => {
       const leaveName = String(balance.leaveType?.name ?? "").trim().toLowerCase();
       const leaveCode = String(balance.leaveType?.code ?? "").trim().toLowerCase();

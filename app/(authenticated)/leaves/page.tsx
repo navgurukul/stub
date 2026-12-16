@@ -93,6 +93,7 @@ import { AdminEmployeeLeaveHistoryTable } from "./_components/AdminEmployeeLeave
 import { AdminEmployeeLeaveBalanceTable } from "./_components/AdminEmployeeLeaveBalanceTable";
 import { TeamEmployeeLeaveBalanceTable } from "./_components/TeamEmployeeLeaveBalanceTable";
 import {
+  LEAVE_TYPE_PRIORITY,
   formatLeaveDaysValue,
   isCompOffLeaveType,
   getDisplayLeaveTypeName,
@@ -1524,7 +1525,7 @@ export default function LeavesPage() {
 
 
   const sortedTeamEmployeeBalances = useMemo(() => {
-    const priority = ["casual leave", "wellness leave"];
+    const priority = LEAVE_TYPE_PRIORITY;
     return teamEmployeeBalances
       .filter((balance) => {
         const leaveName = String(balance.leaveType?.name ?? "").trim().toLowerCase();
@@ -1553,7 +1554,7 @@ export default function LeavesPage() {
 
 
   const sortedAdminEmployeeBalances = useMemo(() => {
-    const priority = ["casual leave", "wellness leave"];
+    const priority = LEAVE_TYPE_PRIORITY;
     return adminEmployeeBalances
       .filter((balance) => {
         const leaveName = String(balance.leaveType?.name ?? "")
