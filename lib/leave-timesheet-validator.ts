@@ -68,6 +68,7 @@ async function getMonthlyTimesheetData(
   try {
     const params: Record<string, any> = { year, month };
     if (userId) params.userId = userId;
+
     const response = await apiClient.get(API_PATHS.MONTHLY_TIMESHEET, {
       params,
     });
@@ -510,6 +511,7 @@ export async function checkTimesheetConflictWithLeave(
  * Calculate the number of actual leave days in a range (excluding off-days and holidays)
  * @param startDate - Start date of the range
  * @param endDate - End date of the range
+ * @param userId - Optional ID of the employee
  * @returns Net working days (leave days)
  */
 export async function calculateLeaveDays(
