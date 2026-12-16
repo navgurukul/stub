@@ -61,8 +61,6 @@ function ActionsCell({
   const [isApproving, setIsApproving] = useState(false);
   const [isRejecting, setIsRejecting] = useState(false);
   const [confirmingAction, setConfirmingAction] = useState<"approve" | "reject" | null>(null);
-  const [validatingAction, setValidatingAction] = useState<"approve" | "reject" | null>(null);
-  const [wasPreValidated, setWasPreValidated] = useState(false);
   const [isPolicyAcknowledged, setIsPolicyAcknowledged] = useState(false);
   const leavePolicyUrl = process.env.NEXT_PUBLIC_LEAVE_POLICY_URL?.trim() ?? "";
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -143,41 +141,26 @@ function ActionsCell({
     setHalfDaySegment(leave.halfDaySegment ?? "");
   };
 
-  const handlePreActionCheck = async (action: "approve" | "reject") => {
-    setValidatingAction(action);
-    try {
-      await apiClient.post(`${API_PATHS.LEAVES_APPROVE}/${leave.id}/${action}?validate=true`);
-      setWasPreValidated(true);
-      setConfirmingAction(action);
-    } catch (error) {
-      toast.error(`Failed to ${action} leave request`, {
-        description: extractErrorMessage(error, `Failed to validate ${action} action`),
-      });
-    } finally {
-      setValidatingAction(null);
-    }
+  const closeConfirmation = () => {
+    setConfirmingAction(null);
+    setIsPolicyAcknowledged(false);
   };
 
   const handleApprove = async () => {
     setIsApproving(true);
     try {
-      if (!wasPreValidated) {
-        await apiClient.post(`${API_PATHS.LEAVES_APPROVE}/${leave.id}/approve`);
-      }
+      await apiClient.post(`${API_PATHS.LEAVES_APPROVE}/${leave.id}/approve`);
       toast.success("Leave request approved", {
         description: `Leave request for ${leave.user.name} has been approved.`,
       });
+      closeConfirmation();
       if (onUpdate) {
         onUpdate();
       }
-      setWasPreValidated(false);
-      setConfirmingAction(null);
-      return true;
     } catch (error) {
       toast.error("Failed to approve leave request", {
         description: extractErrorMessage(error, "Unable to approve the leave request. Please try again."),
       });
-      return false;
     } finally {
       setIsApproving(false);
     }
@@ -186,17 +169,14 @@ function ActionsCell({
   const handleReject = async () => {
     setIsRejecting(true);
     try {
-      if (!wasPreValidated) {
-        await apiClient.post(`${API_PATHS.LEAVES_REJECT}/${leave.id}/reject`);
-      }
+      await apiClient.post(`${API_PATHS.LEAVES_REJECT}/${leave.id}/reject`);
       toast.success("Leave request rejected", {
         description: `Leave request for ${leave.user.name} has been rejected.`,
       });
+      closeConfirmation();
       if (onUpdate) {
         onUpdate();
       }
-      setWasPreValidated(false);
-      setConfirmingAction(null);
     } catch (error) {
       toast.error("Failed to reject leave request", {
         description: extractErrorMessage(error, "Unable to reject the leave request. Please try again."),
@@ -304,7 +284,7 @@ function ActionsCell({
     }
   };
 
-  const isLoading = isApproving || isRejecting || isSavingEdit || validatingAction !== null;
+  const isLoading = isApproving || isRejecting || isSavingEdit;
   const isDisabled = isLoading || isBulkOperationInProgress || isDeleting;
   const canShowPendingActions = leave.state === "pending";
   const canShowApprovedDelete =
@@ -518,14 +498,7 @@ function ActionsCell({
         open={confirmingAction !== null}
         onOpenChange={(open) => {
           if (!open) {
-            setConfirmingAction(null);
-            setIsPolicyAcknowledged(false);
-            if (wasPreValidated) {
-              if (onUpdate) {
-                onUpdate();
-              }
-              setWasPreValidated(false);
-            }
+            closeConfirmation();
           }
         }}
       >
@@ -533,22 +506,22 @@ function ActionsCell({
           <Button
             variant="default"
             disabled={isDisabled}
-            onClick={() => handlePreActionCheck("approve")}
+            onClick={() => setConfirmingAction("approve")}
             size="xs"
             title={isBulkOperationInProgress ? "Bulk operation in progress" : "Approve leave"}
           >
-            {isApproving || validatingAction === "approve" ? <Spinner /> : <Check />}
+            {isApproving ? <Spinner /> : <Check />}
           </Button>
 
           <Button
             variant="neutral"
-            onClick={() => handlePreActionCheck("reject")}
+            onClick={() => setConfirmingAction("reject")}
             disabled={isDisabled}
             size="xs"
             className="text-red-600 hover:bg-red-50 border-red-200"
             title={isBulkOperationInProgress ? "Bulk operation in progress" : "Reject leave"}
           >
-            {isRejecting || validatingAction === "reject" ? <Spinner /> : <X />}
+            {isRejecting ? <Spinner /> : <X />}
           </Button>
         </div>
 
@@ -591,7 +564,7 @@ function ActionsCell({
           <DialogFooter>
             <Button
               variant="neutral"
-              onClick={() => setConfirmingAction(null)}
+              onClick={closeConfirmation}
               disabled={isApproving || isRejecting}
             >
               Cancel
@@ -600,15 +573,7 @@ function ActionsCell({
               variant="default"
               disabled={!isPolicyAcknowledged || isApproving || isRejecting}
               className={confirmingAction === "reject" ? "bg-red-600 hover:bg-red-700 text-white" : ""}
-              onClick={async () => {
-                if (confirmingAction === "approve") {
-                  const success = await handleApprove();
-                  if (success) setConfirmingAction(null);
-                } else if (confirmingAction === "reject") {
-                  await handleReject();
-                  setConfirmingAction(null);
-                }
-              }}
+              onClick={confirmingAction === "reject" ? handleReject : handleApprove}
             >
               {isApproving || isRejecting ? (
                 <>
