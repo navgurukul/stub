@@ -58,6 +58,7 @@ import {
   FileUploadFieldProps,
   NewLeaveRequestDialogProps,
 } from "@/lib/leave-types";
+import { LEAVE_TYPE_PRIORITY } from "@/lib/leave-helpers";
 
 const getFileSizeError = (file: File): string | null => {
   const isPdf =
@@ -815,7 +816,7 @@ export function NewLeaveRequestDialog({
     }
   }
 
-  const priority = ["casual leave", "wellness leave"];
+  const priority = LEAVE_TYPE_PRIORITY;
   const getDisplayLeaveTypeName = (name: string) => {
     return name.trim().toLowerCase() === "comp off"
       ? "Compensatory Leave"

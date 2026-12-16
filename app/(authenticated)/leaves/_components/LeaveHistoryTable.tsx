@@ -28,6 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  LEAVE_TYPE_PRIORITY,
   formatLeaveDaysValue,
   getDisplayLeaveTypeName,
 } from "@/lib/leave-helpers";
@@ -46,7 +47,7 @@ export function LeaveHistoryTable({
   const leavesPageSize = 10;
 
   const leaveTypeOptions = useMemo(() => {
-    const priority = ["casual leave", "wellness leave"];
+    const priority = LEAVE_TYPE_PRIORITY;
     const visibleBalances = balances.filter((balance) => {
       const leaveName = String(balance.leaveType?.name ?? "").trim().toLowerCase();
       const leaveCode = String(balance.leaveType?.code ?? "").trim().toLowerCase();
