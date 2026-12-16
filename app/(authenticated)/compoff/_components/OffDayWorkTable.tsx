@@ -1,14 +1,17 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { isValid, parse, startOfDay } from "date-fns";
 import { Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type {
+  CompOffReviewAction,
   CreditStatusMeta,
   CreditState,
+  OffDayWorkRow,
   OffDayWorkTableProps,
   StatusOption,
   StatusFilter,
@@ -24,8 +27,11 @@ const getWorkDateStart = (workDate: string, workDateTs: number | null) => {
 };
 
 const statusMeta: Record<CreditState, CreditStatusMeta> = {
+  requested: { label: "Awaiting Approval", className: "dashboard-status-pill dashboard-status-pill--yellow" },
   pending: { label: "Pending", className: "dashboard-status-pill dashboard-status-pill--yellow" },
   granted: { label: "Granted", className: "dashboard-status-pill dashboard-status-pill--green" },
+  rejected: { label: "Rejected", className: "dashboard-status-pill dashboard-status-pill--red" },
+  revoked: { label: "Revoked", className: "dashboard-status-pill dashboard-status-pill--red" },
   availed: { label: "Availed", className: "dashboard-status-pill dashboard-status-pill--khaki" },
   expired: { label: "Expired", className: "dashboard-status-pill dashboard-status-pill--red" },
   partial_availed: { label: "Partially Availed", className: "dashboard-status-pill dashboard-status-pill--orange" },
@@ -34,8 +40,11 @@ const statusMeta: Record<CreditState, CreditStatusMeta> = {
 
 const statusOptions: StatusOption[] = [
   { value: "all", label: "All Status" },
+  { value: "requested", label: "Awaiting Approval" },
   { value: "pending", label: "Pending" },
   { value: "granted", label: "Granted" },
+  { value: "rejected", label: "Rejected" },
+  { value: "revoked", label: "Revoked" },
   { value: "availed", label: "Availed" },
   { value: "expired", label: "Expired" },
   { value: "partial_availed", label: "Partially Availed" },
@@ -52,7 +61,21 @@ export function OffDayWorkTable({
   searchPlaceholder,
   loading,
   error,
+  onReview,
 }: OffDayWorkTableProps) {
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const columnCount = 7 + (showEmployee ? 1 : 0) + (onReview ? 1 : 0);
+
+  const review = async (row: OffDayWorkRow, action: CompOffReviewAction) => {
+    if (!onReview) return;
+    setReviewingId(row.id);
+    try {
+      await onReview(row, action);
+    } finally {
+      setReviewingId(null);
+    }
+  };
+
   const filteredRows = useMemo(() => {
     const query = searchValue.trim().toLowerCase();
 
@@ -127,6 +150,7 @@ export function OffDayWorkTable({
       </div>
 
       <div className="offday-dashboard-note text-xs p-3 bg-secondary-background/50 rounded-lg border border-border">
+        Worked on an off day? Fill in your timesheet and your manager gets a comp-off request to approve.
         Use a comp-off within 3 months of the day you worked. Work before 1 January 2027 follows the
         earlier rule of 60 days.
       </div>
@@ -143,13 +167,14 @@ export function OffDayWorkTable({
               <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-inherit">Timesheet</TableHead>
               <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-inherit">Availed On</TableHead>
               <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-inherit">Status</TableHead>
+              {onReview && <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-inherit">Action</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               Array.from({ length: 5 }).map((_, index) => (
                 <TableRow key={index} className="border-b border-border last:border-0">
-                  {Array.from({ length: showEmployee ? 8 : 7 }).map((__, cellIndex) => (
+                  {Array.from({ length: columnCount }).map((__, cellIndex) => (
                     <TableCell key={cellIndex} className="px-4 py-3.5">
                       <div className="h-4 animate-pulse rounded bg-secondary-background" />
                     </TableCell>
@@ -158,7 +183,7 @@ export function OffDayWorkTable({
               ))
             ) : filteredRows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={showEmployee ? 8 : 7} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={columnCount} className="px-4 py-10 text-center text-sm text-muted-foreground">
                   No off-day work credits found.
                 </TableCell>
               </TableRow>
@@ -183,8 +208,27 @@ export function OffDayWorkTable({
                     <TableCell className="px-4 py-3.5 text-foreground">{row.timesheet}</TableCell>
                     <TableCell className="px-4 py-3.5 text-foreground">{row.availedOn ?? "—"}</TableCell>
                     <TableCell className="px-4 py-3.5">
-                      <span className={meta.className}>{meta.label}</span>
+                      <span className={cn(meta.className, "whitespace-nowrap")}>{meta.label}</span>
                     </TableCell>
+                    {onReview && (
+                      <TableCell className="px-4 py-3.5">
+                        {row.canReview && (
+                          <div className="flex gap-2">
+                            <Button size="xs" disabled={reviewingId !== null} onClick={() => void review(row, "approve")}>
+                              Approve
+                            </Button>
+                            <Button
+                              size="xs"
+                              variant="neutral"
+                              disabled={reviewingId !== null}
+                              onClick={() => void review(row, "reject")}
+                            >
+                              Reject
+                            </Button>
+                          </div>
+                        )}
+                      </TableCell>
+                    )}
                   </TableRow>
                 );
               })

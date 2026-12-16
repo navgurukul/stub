@@ -46,7 +46,17 @@ export interface EmployeeApiRecord {
   [key: string]: unknown;
 }
 
-export type CreditState = "pending" | "granted" | "availed" | "expired" | "partial_availed" | "warning";
+export type CreditState =
+  | "requested"
+  | "pending"
+  | "granted"
+  | "rejected"
+  | "revoked"
+  | "availed"
+  | "expired"
+  | "partial_availed"
+  | "warning";
+export type CompOffReviewAction = "approve" | "reject";
 export type StatusFilter = "all" | CreditState;
 
 export interface CreditStatusMeta {
@@ -74,6 +84,8 @@ export interface OffDayWorkRow {
   expiresOn: string;
   expiresOnTs: number | null;
   state: CreditState;
+  /** True when it waits for an answer and this person may give it. */
+  canReview: boolean;
 }
 
 export type OffDayWorkTab = "my-off-day-work" | "my-reportees" | "all-org";
@@ -129,6 +141,8 @@ export interface OffDayWorkTableProps {
   searchPlaceholder: string;
   loading: boolean;
   error: string | null;
+  /** Adds Approve and Reject to the requests this person may answer. */
+  onReview?: (row: OffDayWorkRow, action: CompOffReviewAction) => Promise<void>;
 }
 
 export const toFiniteNumber = (value: unknown): number | null => {

@@ -14,6 +14,7 @@ import { useRole } from "@/hooks/use-role";
 import apiClient from "@/lib/api-client";
 import { API_PATHS } from "@/lib/constants";
 import type {
+  CompOffReviewAction,
   CompOffSummary,
   CreditsSummaryProps,
   CreditState,
@@ -26,7 +27,7 @@ import type {
   OffDayWorkTab,
 } from "@/lib/compofftype";
 import { ROLES } from "@/lib/rbac-constants";
-import { cn } from "@/lib/utils";
+import { cn, extractErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
 import { OffDayWorkTable } from "./OffDayWorkTable";
 
@@ -155,7 +156,17 @@ const pickFormattedValue = (
 
 const normalizeState = (raw: OffDayWorkResponseItem): CreditState => {
   const status = toText(raw.state ?? raw.status ?? raw.creditStatus ?? raw.lifecycleState).toLowerCase().trim();
-    const validStatuses: CreditState[] = ["pending", "granted", "availed", "expired", "partial_availed", "warning"];
+    const validStatuses: CreditState[] = [
+    "requested",
+    "pending",
+    "granted",
+    "rejected",
+    "revoked",
+    "availed",
+    "expired",
+    "partial_availed",
+    "warning",
+  ];
   if (validStatuses.includes(status as CreditState)) {
     return status as CreditState;
   }
@@ -197,6 +208,7 @@ const normalizeRow = (raw: OffDayWorkResponseItem, index: number): OffDayWorkRow
     expiresOn: formatDateDisplay(expiresOnSource),
     expiresOnTs: getDateTs(expiresOnSource),
     state: normalizeState(raw),
+    canReview: raw.canReview === true,
   };
 };
 
@@ -398,6 +410,11 @@ export function OffDayWorkDashboard() {
     void fetchTabRows(activeTab);
   }, [activeTab, fetchTabRows]);
 
+  // Managers get no message about a new request, so the tab shows how many are waiting.
+  useEffect(() => {
+    if (canUseTeamTabs) void fetchTabRows("my-reportees");
+  }, [canUseTeamTabs, fetchTabRows]);
+
   useEffect(() => {
     if (activeTab === "my-off-day-work") {
       void fetchSummary();
@@ -408,6 +425,30 @@ export function OffDayWorkDashboard() {
     setRequestOpen(false);
     void fetchTabRows(activeTab);
   }, [activeTab, fetchTabRows]);
+
+  const handleReview = useCallback(
+    async (row: OffDayWorkRow, action: CompOffReviewAction) => {
+      const employee = row.employeeName && row.employeeName !== "—" ? row.employeeName : row.employeeEmail;
+      try {
+        await apiClient.post(`${API_PATHS.COMPOFF_ALL}/${row.id}/${action}`);
+        toast.success(action === "approve" ? "Comp-off approved" : "Comp-off rejected", {
+          description: `${employee}, ${row.workDate}`,
+        });
+      } catch (error) {
+        toast.error(`Failed to ${action} the comp-off`, {
+          description: extractErrorMessage(error, "Please try again."),
+        });
+      }
+      // Also after an error: someone else may have answered it already.
+      await Promise.all([
+        fetchTabRows("my-reportees"),
+        activeTab === "all-org" ? fetchTabRows("all-org") : undefined,
+      ]);
+    },
+    [activeTab, fetchTabRows]
+  );
+
+  const waitingCount = rowsByTab["my-reportees"].filter((row) => row.canReview).length;
 
   const headerAction =
     activeTab !== "my-off-day-work" && canUseTeamTabs ? (
@@ -441,6 +482,7 @@ export function OffDayWorkDashboard() {
                   )}
                 >
                   {tab.label}
+                  {tab.value === "my-reportees" && waitingCount > 0 && ` (${waitingCount} waiting)`}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -472,6 +514,7 @@ export function OffDayWorkDashboard() {
                   searchPlaceholder="Search employee, holiday..."
                   loading={loadingByTab["my-reportees"]}
                   error={errorByTab["my-reportees"]}
+                  onReview={handleReview}
                 />
               </TabsContent>
             )}
@@ -488,6 +531,7 @@ export function OffDayWorkDashboard() {
                   searchPlaceholder="Search employee, holiday ..."
                   loading={loadingByTab["all-org"]}
                   error={errorByTab["all-org"]}
+                  onReview={handleReview}
                 />
               </TabsContent>
             )}
