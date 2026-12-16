@@ -81,6 +81,8 @@ export function DataTable<TData, TValue>({
   const table = useReactTable({
     data,
     columns,
+    // By leave, not by position: a row's tick boxes must not pass to another leave on reload.
+    getRowId: (row) => String((row as { id: number }).id),
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     enableRowSelection: (row) =>

@@ -141,6 +141,11 @@ function ActionsCell({
     setHalfDaySegment(leave.halfDaySegment ?? "");
   };
 
+  const closeConfirmation = () => {
+    setConfirmingAction(null);
+    setIsPolicyAcknowledged(false);
+  };
+
   const handleApprove = async () => {
     setIsApproving(true);
     try {
@@ -154,7 +159,6 @@ function ActionsCell({
       if (onUpdate) {
         onUpdate();
       }
-      setConfirmingAction(null);
       return true;
     } catch (error) {
       toast.error("Failed to approve leave request", {
@@ -176,7 +180,6 @@ function ActionsCell({
       if (onUpdate) {
         onUpdate();
       }
-      setConfirmingAction(null);
     } catch (error) {
       toast.error("Failed to reject leave request", {
         description: extractErrorMessage(error, "Unable to reject the leave request. Please try again."),
@@ -497,10 +500,7 @@ function ActionsCell({
       <Dialog
         open={confirmingAction !== null}
         onOpenChange={(open) => {
-          if (!open) {
-            setConfirmingAction(null);
-            setIsPolicyAcknowledged(false);
-          }
+          if (!open) closeConfirmation();
         }}
       >
         <div className="flex gap-2">
@@ -570,7 +570,7 @@ function ActionsCell({
           <DialogFooter>
             <Button
               variant="neutral"
-              onClick={() => setConfirmingAction(null)}
+              onClick={closeConfirmation}
               disabled={isApproving || isRejecting}
             >
               Cancel
@@ -582,10 +582,10 @@ function ActionsCell({
               onClick={async () => {
                 if (confirmingAction === "approve") {
                   const success = await handleApprove();
-                  if (success) setConfirmingAction(null);
+                  if (success) closeConfirmation();
                 } else if (confirmingAction === "reject") {
                   await handleReject();
-                  setConfirmingAction(null);
+                  closeConfirmation();
                 }
               }}
             >
