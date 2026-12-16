@@ -31,6 +31,16 @@ export interface LeaveTypeWithBalance {
   balanceHours: number;
 }
 
+export type LeaveApprover = "manager" | "pnc";
+
+/** Leave that needs a yes from both PnC and the manager. */
+export interface LeaveApprovals {
+  manager: { id: number; name: string | null; at: string | null } | null;
+  pnc: { id: number; name: string | null; at: string | null } | null;
+  waitingFor: LeaveApprover[];
+  canApprove: boolean;
+}
+
 export interface LeaveRequest {
   id: number;
   user: { id: number; name: string; email: string };
@@ -46,6 +56,8 @@ export interface LeaveRequest {
   requestedAt: string;
   updatedAt: string;
   decidedByUserId: number | null;
+  /** Null for leave that one person approves. */
+  approvals?: LeaveApprovals | null;
 }
 
 export interface LeaveBalanceItem {

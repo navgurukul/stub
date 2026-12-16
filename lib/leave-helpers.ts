@@ -1,3 +1,22 @@
+import type { LeaveApprovals, LeaveApprover } from "./leave-types";
+
+const APPROVER_NAMES: Record<LeaveApprover, string> = { manager: "the manager", pnc: "PnC" };
+
+/** "Waiting for PnC", "Waiting for the manager and PnC", or null when nobody is missing. */
+export function describeWaitingFor(waitingFor?: LeaveApprover[] | null) {
+  if (!waitingFor?.length) return null;
+  return `Waiting for ${waitingFor.map((who) => APPROVER_NAMES[who]).join(" and ")}`;
+}
+
+/** "Approved by Asha. Waiting for PnC", or null for leave that one person approves. */
+export function describeApprovals(approvals?: LeaveApprovals | null) {
+  const waiting = describeWaitingFor(approvals?.waitingFor);
+  if (!approvals || !waiting) return null;
+  const given = approvals.manager ?? approvals.pnc;
+  const by = given?.name ?? (approvals.manager ? APPROVER_NAMES.manager : APPROVER_NAMES.pnc);
+  return given ? `Approved by ${by}. ${waiting}` : waiting;
+}
+
 /** The order leave types are listed in. All others follow alphabetically. */
 export const LEAVE_TYPE_PRIORITY = [
   "privilege leave",

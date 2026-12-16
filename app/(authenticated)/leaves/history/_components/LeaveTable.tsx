@@ -25,6 +25,7 @@ import apiClient from "@/lib/api-client";
 import { DATE_FORMATS, API_PATHS } from "@/lib/constants";
 import { toast } from "sonner";
 import { extractErrorMessage } from "@/lib/utils";
+import { describeApprovals } from "@/lib/leave-helpers";
 import { LoadingState } from "./LoadingState";
 import type { LeaveRequest, LeaveTableProps } from "@/lib/leave-types";
 
@@ -110,6 +111,11 @@ export function LeaveTable({
               )}
               <TableCell className="font-medium">
                 {leave.leaveType.name}
+                {describeApprovals(leave.approvals) && (
+                  <div className="text-xs font-normal text-muted-foreground">
+                    {describeApprovals(leave.approvals)}
+                  </div>
+                )}
               </TableCell>
               <TableCell>
                 {format(parseISO(leave.requestedAt), DATE_FORMATS.DISPLAY)}

@@ -31,7 +31,7 @@ import { toast } from "sonner";
 import { Spinner } from "@/components/ui/spinner";
 import { extractErrorMessage } from "@/lib/utils";
 import type { LeaveRequest, LeaveTypeOption } from "@/lib/leave-types";
-import { isCompOffLeaveType } from "@/lib/leave-helpers";
+import { describeApprovals, describeWaitingFor, isCompOffLeaveType } from "@/lib/leave-helpers";
 
 const formatDuration = (leave: LeaveRequest) => {
   if (leave.durationType === "half_day") {
@@ -61,8 +61,6 @@ function ActionsCell({
   const [isApproving, setIsApproving] = useState(false);
   const [isRejecting, setIsRejecting] = useState(false);
   const [confirmingAction, setConfirmingAction] = useState<"approve" | "reject" | null>(null);
-  const [validatingAction, setValidatingAction] = useState<"approve" | "reject" | null>(null);
-  const [wasPreValidated, setWasPreValidated] = useState(false);
   const [isPolicyAcknowledged, setIsPolicyAcknowledged] = useState(false);
   const leavePolicyUrl = process.env.NEXT_PUBLIC_LEAVE_POLICY_URL?.trim() ?? "";
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -143,34 +141,19 @@ function ActionsCell({
     setHalfDaySegment(leave.halfDaySegment ?? "");
   };
 
-  const handlePreActionCheck = async (action: "approve" | "reject") => {
-    setValidatingAction(action);
-    try {
-      await apiClient.post(`${API_PATHS.LEAVES_APPROVE}/${leave.id}/${action}?validate=true`);
-      setWasPreValidated(true);
-      setConfirmingAction(action);
-    } catch (error) {
-      toast.error(`Failed to ${action} leave request`, {
-        description: extractErrorMessage(error, `Failed to validate ${action} action`),
-      });
-    } finally {
-      setValidatingAction(null);
-    }
-  };
-
   const handleApprove = async () => {
     setIsApproving(true);
     try {
-      if (!wasPreValidated) {
-        await apiClient.post(`${API_PATHS.LEAVES_APPROVE}/${leave.id}/approve`);
-      }
-      toast.success("Leave request approved", {
-        description: `Leave request for ${leave.user.name} has been approved.`,
+      const { data } = await apiClient.post(`${API_PATHS.LEAVES_APPROVE}/${leave.id}/approve`);
+      const waiting = describeWaitingFor(data?.waitingFor);
+      toast.success(waiting ? "Your approval is saved" : "Leave request approved", {
+        description: waiting
+          ? `${waiting} to approve the leave for ${leave.user.name}.`
+          : `Leave request for ${leave.user.name} has been approved.`,
       });
       if (onUpdate) {
         onUpdate();
       }
-      setWasPreValidated(false);
       setConfirmingAction(null);
       return true;
     } catch (error) {
@@ -186,16 +169,13 @@ function ActionsCell({
   const handleReject = async () => {
     setIsRejecting(true);
     try {
-      if (!wasPreValidated) {
-        await apiClient.post(`${API_PATHS.LEAVES_REJECT}/${leave.id}/reject`);
-      }
+      await apiClient.post(`${API_PATHS.LEAVES_REJECT}/${leave.id}/reject`);
       toast.success("Leave request rejected", {
         description: `Leave request for ${leave.user.name} has been rejected.`,
       });
       if (onUpdate) {
         onUpdate();
       }
-      setWasPreValidated(false);
       setConfirmingAction(null);
     } catch (error) {
       toast.error("Failed to reject leave request", {
@@ -304,7 +284,7 @@ function ActionsCell({
     }
   };
 
-  const isLoading = isApproving || isRejecting || isSavingEdit || validatingAction !== null;
+  const isLoading = isApproving || isRejecting || isSavingEdit;
   const isDisabled = isLoading || isBulkOperationInProgress || isDeleting;
   const canShowPendingActions = leave.state === "pending";
   const canShowApprovedDelete =
@@ -520,35 +500,34 @@ function ActionsCell({
           if (!open) {
             setConfirmingAction(null);
             setIsPolicyAcknowledged(false);
-            if (wasPreValidated) {
-              if (onUpdate) {
-                onUpdate();
-              }
-              setWasPreValidated(false);
-            }
           }
         }}
       >
         <div className="flex gap-2">
           <Button
             variant="default"
-            disabled={isDisabled}
-            onClick={() => handlePreActionCheck("approve")}
+            disabled={isDisabled || leave.approvals?.canApprove === false}
+            onClick={() => setConfirmingAction("approve")}
             size="xs"
-            title={isBulkOperationInProgress ? "Bulk operation in progress" : "Approve leave"}
+            title={
+              isBulkOperationInProgress
+                ? "Bulk operation in progress"
+                : (leave.approvals?.canApprove === false && describeApprovals(leave.approvals)) ||
+                  "Approve leave"
+            }
           >
-            {isApproving || validatingAction === "approve" ? <Spinner /> : <Check />}
+            {isApproving ? <Spinner /> : <Check />}
           </Button>
 
           <Button
             variant="neutral"
-            onClick={() => handlePreActionCheck("reject")}
+            onClick={() => setConfirmingAction("reject")}
             disabled={isDisabled}
             size="xs"
             className="text-red-600 hover:bg-red-50 border-red-200"
             title={isBulkOperationInProgress ? "Bulk operation in progress" : "Reject leave"}
           >
-            {isRejecting || validatingAction === "reject" ? <Spinner /> : <X />}
+            {isRejecting ? <Spinner /> : <X />}
           </Button>
         </div>
 
@@ -709,12 +688,19 @@ export const columns: ColumnDef<LeaveRequest>[] = [
             ? { label: "Approved", className: "bg-[#a5b68c] text-white" }
             : { label: "Rejected", className: "bg-[#bb3b1e] text-white" };
 
+      const approvalNote = describeApprovals(row.original.approvals);
+
       return (
-        <span
-          className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${stateConfig.className}`}
-        >
-          {stateConfig.label}
-        </span>
+        <div>
+          <span
+            className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${stateConfig.className}`}
+          >
+            {stateConfig.label}
+          </span>
+          {approvalNote && (
+            <div className="mt-1 max-w-[180px] text-xs text-muted-foreground">{approvalNote}</div>
+          )}
+        </div>
       );
     },
   },

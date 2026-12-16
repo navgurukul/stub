@@ -70,8 +70,6 @@ export function DataTable<TData, TValue>({
     React.useState(false);
   const [isBulkPolicyAcknowledged, setIsBulkPolicyAcknowledged] =
     React.useState(false);
-  const [wasBulkPreValidated, setWasBulkPreValidated] =
-    React.useState(false);
 
   const leavePolicyUrl = process.env.NEXT_PUBLIC_LEAVE_POLICY_URL?.trim() ?? "";
 
@@ -105,37 +103,26 @@ export function DataTable<TData, TValue>({
   const selectedRows = table.getFilteredSelectedRowModel().rows;
   const hasSelectedRows = selectedRows.length > 0;
 
-  const handlePreBulkApproveCheck = async () => {
-    const requestIds = selectedRows.map((row) => (row.original as { id: number }).id);
-    setIsBulkApproving(true);
-    try {
-      await apiClient.post(`${API_PATHS.LEAVES_BULK_APPROVE}?validate=true`, { requestIds });
-      setWasBulkPreValidated(true);
-      setIsBulkApproveDialogOpen(true);
-    } catch (error) {
-      toast.error("Failed to approve leave requests", {
-        description: extractErrorMessage(error, "Unable to validate the selected requests. Please try again."),
-      });
-    } finally {
-      setIsBulkApproving(false);
-    }
-  };
-
   const handleBulkApprove = async () => {
     const requestIds = selectedRows.map((row) => (row.original as { id: number }).id);
     setIsBulkApproving(true);
     try {
-      if (!wasBulkPreValidated) {
-        await apiClient.post(API_PATHS.LEAVES_BULK_APPROVE, { requestIds });
-      }
-      toast.success("Leave requests approved", {
-        description: `Successfully approved ${requestIds.length} leave request${requestIds.length > 1 ? "s" : ""}.`,
+      const { data } = await apiClient.post(API_PATHS.LEAVES_BULK_APPROVE, { requestIds });
+      const waitingCount = Array.isArray(data?.waiting) ? data.waiting.length : 0;
+      const approvedCount = data?.updatedCount ?? requestIds.length - waitingCount;
+      toast.success(approvedCount > 0 ? "Leave requests approved" : "Your approval is saved", {
+        description: [
+          approvedCount > 0 && `Approved ${approvedCount} leave request${approvedCount > 1 ? "s" : ""}.`,
+          waitingCount > 0 &&
+            `${waitingCount} still ${waitingCount > 1 ? "need" : "needs"} a second approval.`,
+        ]
+          .filter(Boolean)
+          .join(" "),
       });
       table.resetRowSelection();
       if (onUpdate) {
         onUpdate();
       }
-      setWasBulkPreValidated(false);
       return true;
     } catch (error) {
       toast.error("Failed to approve leave requests", {
@@ -182,7 +169,7 @@ export function DataTable<TData, TValue>({
               disabled={isBulkLoading}
               size="sm"
               className="bg-[#a5b68c] text-white hover:bg-[#8f9f76]"
-              onClick={handlePreBulkApproveCheck}
+              onClick={() => setIsBulkApproveDialogOpen(true)}
             >
               {isBulkApproving ? (
                 <>
@@ -200,13 +187,6 @@ export function DataTable<TData, TValue>({
                 setIsBulkApproveDialogOpen(open);
                 if (!open) {
                   setIsBulkPolicyAcknowledged(false);
-                  if (wasBulkPreValidated) {
-                    table.resetRowSelection();
-                    if (onUpdate) {
-                      onUpdate();
-                    }
-                    setWasBulkPreValidated(false);
-                  }
                 }
               }}
             >
