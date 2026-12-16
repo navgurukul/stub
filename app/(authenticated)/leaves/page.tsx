@@ -1819,6 +1819,10 @@ export default function LeavesPage() {
                   leaveHistory={leaveHistory}
                   isLoading={isLoading}
                   balances={balances}
+                  onLeaveDeleted={() => {
+                    fetchMyLeaves();
+                    fetchBalances();
+                  }}
                 />
               </div>
             </TabsContent>

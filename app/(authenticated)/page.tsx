@@ -19,6 +19,7 @@ import {
   Trash2,
   Loader2,
 } from "lucide-react";
+import { isStillOpen } from "@/lib/edit-window";
 import {
   cn,
   getCurrentSalaryCycleStart,
@@ -81,6 +82,7 @@ import {
   differenceInCalendarDays,
 } from "date-fns";
 import { CalendarViewComponent } from "./_components/CalendarViewComponent";
+import { EditOwnEntryButton } from "./_components/EditOwnEntryButton";
 import { ListViewComponent } from "./_components/ListViewComponent";
 import { TimesheetPdfExportButton } from "./_components/TimesheetPdfExportButton";
 import { TeamActivityLoggerSheet } from "./_components/TeamActivityLoggerSheet";
@@ -417,6 +419,14 @@ export default function DashboardPage() {
     (dateApi: string) => {
       setIsDaySheetOpen(false);
       router.push(`/tracker?date=${dateApi}`);
+    },
+    [router]
+  );
+  // Your own entries are changed on the Activity Logger, so there is one place for it.
+  const openOwnEntryForm = useCallback(
+    (dateApi: string, entryId: number | string) => {
+      setIsDaySheetOpen(false);
+      router.push(`/tracker?date=${dateApi}&entry=${entryId}`);
     },
     [router]
   );
@@ -1152,6 +1162,7 @@ export default function DashboardPage() {
             entryId: (entry as any).id ?? (entry as any).entryId ?? undefined,
             projectId: (entry as any).projectId,
             createdAt: entry.createdAt ?? timesheetDayCreatedAt,
+            editableUntil: day.timesheet?.editableUntil,
           });
         });
       }
@@ -2336,6 +2347,7 @@ export default function DashboardPage() {
                   handleCancelEdit={handleCancelEdit}
                   handleSaveEdit={handleSaveEdit}
                   handleDeleteEntry={handleDeleteEntry}
+                  onEditOwnEntry={openOwnEntryForm}
                   renderEmptyDayActions={renderEmptyDayActions}
                   getProjectPill={getProjectPill}
                   getProjectPillClassName={getProjectPillClassName}
@@ -2466,12 +2478,23 @@ export default function DashboardPage() {
                                 >
                                   {entry.projectName || "—"}
                                 </p>
-                                <span
-                                  className="text-xs shrink-0"
-                                  style={{ color: "var(--muted)" }}
-                                >
-                                  {entry.hours}h
-                                </span>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span
+                                    className="text-xs"
+                                    style={{ color: "var(--muted)" }}
+                                  >
+                                    {entry.hours}h
+                                  </span>
+                                  {!isTeamMode &&
+                                    entry.id !== undefined &&
+                                    isStillOpen(selectedDay.timesheet?.editableUntil) && (
+                                      <EditOwnEntryButton
+                                        onClick={() =>
+                                          openOwnEntryForm(selectedDay.date, entry.id!)
+                                        }
+                                      />
+                                    )}
+                                </div>
                               </div>
                               <p
                                 className="text-xs mt-0.5"

@@ -36,6 +36,7 @@ export function ProjectEntryCard({
   onHoursInputChange,
   onHoursBlur,
   onRemove,
+  isEditing = false,
 }: ProjectEntryCardProps) {
   const selectedDeptCode = form.watch(
     `projectEntries.${index}.currentWorkingDepartment`
@@ -47,7 +48,9 @@ export function ProjectEntryCard({
   return (
     <div className="p-4 border-2 border-border rounded-base space-y-4">
       <div className="flex items-center justify-between mb-2">
-        <h4 className="font-medium">Project Entry #{index + 1}</h4>
+        <h4 className="font-medium">
+          {isEditing ? "Edit submitted entry" : `Project Entry #${index + 1}`}
+        </h4>
         {fieldCount > 1 && (
           <Button
             type="button"

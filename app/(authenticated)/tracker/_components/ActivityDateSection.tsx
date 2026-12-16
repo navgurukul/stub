@@ -28,6 +28,7 @@ export function ActivityDateSection({
   setCalendarOpen,
   disableInvalidDates,
   remaining,
+  disabled = false,
 }: ActivityDateSectionProps) {
   return (
     <div className="space-y-4">
@@ -42,6 +43,7 @@ export function ActivityDateSection({
                 <FormControl>
                   <Button
                     variant="noShadow"
+                    disabled={disabled}
                     className={cn(
                       "w-full md:w-[280px] justify-start text-left font-normal",
                       !field.value && "text-muted-foreground"

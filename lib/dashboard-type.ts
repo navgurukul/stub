@@ -15,6 +15,11 @@ export interface TimesheetEntry {
 }
 
 export interface LeaveEntry {
+  requestId?: number;
+  startDate?: string;
+  endDate?: string;
+  /** Until when the employee can delete the request themselves, null when they can't. */
+  deletableUntil?: string | null;
   leaveType: {
     name: string;
     code?: string;
@@ -40,6 +45,8 @@ export interface DayData {
     notes: string;
     createdAt?: string;
     submittedAt?: string;
+    /** Until when the employee can change the entries themselves, null when they can't. */
+    editableUntil?: string | null;
     entries: TimesheetEntry[];
   } | null;
   leaves: {
@@ -91,6 +98,7 @@ export interface TimesheetRow {
   projectId?: number;
   dateApi?: string;
   createdAt?: string;
+  editableUntil?: string | null;
 }
 
 export interface ProjectOption {

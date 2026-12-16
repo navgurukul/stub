@@ -3,6 +3,8 @@
  * Type definitions for the Activity Tracker feature
  */
 
+import type { DayData, TimesheetEntry } from "./dashboard-type";
+
 /* ============================================ */
 /* Project Types                                */
 /* ============================================ */
@@ -41,6 +43,14 @@ export interface ActivityDateSectionProps {
   setCalendarOpen: (open: boolean) => void;
   disableInvalidDates: (date: Date) => boolean;
   remaining: number;
+  disabled?: boolean;
+}
+
+export interface SubmittedForDayProps {
+  day: DayData;
+  editingId?: TimesheetEntry["id"];
+  onEdit: (entry: TimesheetEntry) => void;
+  onLeaveDeleted: () => void;
 }
 
 export interface ProjectEntryCardProps {
@@ -56,6 +66,7 @@ export interface ProjectEntryCardProps {
   onHoursInputChange: (index: number, value: string) => void;
   onHoursBlur: (index: number, perProjectMax: number, isAdHoc: boolean) => void;
   onRemove: (index: number) => void;
+  isEditing?: boolean;
 }
 
 export interface ProjectEntriesSectionProps {
@@ -72,11 +83,15 @@ export interface ProjectEntriesSectionProps {
   onHoursBlur: (index: number, perProjectMax: number, isAdHoc: boolean) => void;
   onRemove: (index: number) => void;
   onAdd: () => void;
+  isEditing?: boolean;
 }
 
 export interface TrackerFormProps {
   form: any;
   onSubmit: (values: any) => void | Promise<void>;
   isSubmitting: boolean;
+  canSubmit?: boolean;
+  /** Set while a submitted entry is being changed. */
+  onCancelEdit?: () => void;
   children: React.ReactNode;
 }

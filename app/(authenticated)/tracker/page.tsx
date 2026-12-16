@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -28,14 +28,17 @@ import {
   VALIDATION,
   WORK_DAYS_NEEDED,
 } from "@/lib/constants";
+import { isStillOpen } from "@/lib/edit-window";
 import {
   cn,
+  extractErrorMessage,
   getCurrentSalaryCycleStart,
   getISTBusinessDate,
 } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import {
   checkTimesheetConflictWithLeave,
+  clearTimesheetCache,
   invalidateMonthlyTimesheetCache,
   isNonWorkingDay,
 } from "@/lib/leave-timesheet-validator";
@@ -44,8 +47,16 @@ import {
   LifelinesCard,
   TrackerForm,
   ProjectEntriesSection,
+  SubmittedForDay,
 } from "./_components";
-import { MonthlyTimesheetResponse } from "@/lib/dashboard-type";
+import { MonthlyTimesheetResponse, TimesheetEntry } from "@/lib/dashboard-type";
+
+const BLANK_ENTRY = {
+  currentWorkingDepartment: "",
+  hoursSpent: 0,
+  projectId: "",
+  taskDescription: "",
+};
 
 export default function TrackerPage() {
   const router = useRouter();
@@ -68,6 +79,8 @@ export default function TrackerPage() {
   const [monthlyTimesheets, setMonthlyTimesheets] = useState<MonthlyTimesheetResponse[]>([]);
   const [isDataLoading, setIsDataLoading] = useState(false);
   const [refreshMonthlyTick, setRefreshMonthlyTick] = useState(0);
+  // The submitted entry that is open in the form, if any.
+  const [editing, setEditing] = useState<TimesheetEntry | null>(null);
   useEffect(() => {
     if (isLoading || !user) return;
 
@@ -120,23 +133,8 @@ export default function TrackerPage() {
     return Math.max(dayData.timesheet?.totalHours ?? 0, entryTotal);
   };
 
-  const isDateUnlocked = (date: Date) => {
-    const day = getDayData(date);
-    const ts = day?.timesheet;
-    if (
-      ts &&
-      ts.totalHours > 0 &&
-      ts.totalHours < VALIDATION.MAX_TOTAL_HOURS_PER_DAY &&
-      ts.createdAt
-    ) {
-      const creationBusinessDate = getISTBusinessDate(new Date(ts.createdAt));
-      const workDate = new Date(date);
-      workDate.setHours(0, 0, 0, 0);
-
-      return creationBusinessDate.getTime() > workDate.getTime();
-    }
-    return false;
-  };
+  const hasEntries = (date: Date) =>
+    Boolean(getDayData(date)?.timesheet?.entries.length);
 
   useEffect(() => {
     if (isLoading) return;
@@ -175,8 +173,6 @@ export default function TrackerPage() {
     if (d.getTime() > istToday.getTime()) return true;
     if (d.getTime() < currentCycleStart.getTime()) return true;
 
-    if (getExistingHoursForDate(d) >= VALIDATION.MAX_TOTAL_HOURS_PER_DAY) return true;
-
     const workDaysNeeded = WORK_DAYS_NEEDED;
     const cursor = new Date(istToday);
     cursor.setDate(cursor.getDate() - 1);
@@ -197,11 +193,13 @@ export default function TrackerPage() {
     const isWithinBackfillRange = d.getTime() >= earliestAllowed.getTime();
     if (!isWithinBackfillRange) return true;
 
+    // A day with entries can always be opened, to see or change them.
+    if (hasEntries(d)) return false;
+
     const backfillRemaining = user?.backfill?.remaining ?? 0;
     if (backfillRemaining === 0) {
-      // If no lifelines, only allow today or already unlocked dates within range
-      const isISTToday = d.getTime() === istToday.getTime();
-      return !isISTToday && !isDateUnlocked(d);
+      // If no lifelines, only allow today
+      return d.getTime() !== istToday.getTime();
     }
 
     return false;
@@ -272,12 +270,12 @@ export default function TrackerPage() {
       )
       .refine(
         (date) => {
+          // The server decides until when an entry can be changed.
+          if (editing) return true;
           const istToday = getISTBusinessDate();
           const selectedDate = new Date(date);
           selectedDate.setHours(0, 0, 0, 0);
           const currentCycleStart = getCurrentSalaryCycleStart();
-
-          if (getExistingHoursForDate(selectedDate) >= VALIDATION.MAX_TOTAL_HOURS_PER_DAY) return false;
 
           // Find past 3 working days (excluding today)
           const workDaysNeeded = WORK_DAYS_NEEDED;
@@ -305,12 +303,8 @@ export default function TrackerPage() {
 
           const isWithinBackfillRange = d.getTime() >= earliestAllowed.getTime() && d.getTime() >= currentCycleStart.getTime();
           if (!isWithinBackfillRange) return false;
-          const backfillRemaining = user?.backfill?.remaining ?? 0;
-          if (backfillRemaining === 0) {
-            return isDateUnlocked(d);
-          }
-
-          return true;
+          // Adding to a day that has entries takes no lifeline.
+          return hasEntries(d) || (user?.backfill?.remaining ?? 0) > 0;
         },
         {
           message: TRACKER_BACKFILL_VALIDATION_MESSAGE,
@@ -360,14 +354,7 @@ export default function TrackerPage() {
     resolver: zodResolver(formSchema),
     defaultValues: {
       activityDate: getISTBusinessDate(),
-      projectEntries: [
-        {
-          currentWorkingDepartment: "",
-          hoursSpent: 0,
-          projectId: "",
-          taskDescription: "",
-        },
-      ],
+      projectEntries: [BLANK_ENTRY],
     },
   });
 
@@ -393,7 +380,115 @@ export default function TrackerPage() {
     });
   }, [form, searchParams]);
 
+  // A date from the link is checked again once it is known what is on that day.
+  useEffect(() => {
+    if (monthlyTimesheets.length && searchParams.get("date")) {
+      form.trigger("activityDate");
+    }
+  }, [form, searchParams, monthlyTimesheets]);
+
+  // What was typed before an entry was opened for editing, to put back afterwards.
+  const draft = useRef<{
+    entries: z.infer<typeof formSchema>["projectEntries"];
+    hours: Record<number, string>;
+  } | null>(null);
+  const formRef = useRef<HTMLDivElement | null>(null);
+
+  function showInForm(
+    projectEntries: z.infer<typeof formSchema>["projectEntries"],
+    hours: Record<number, string>,
+    activityDate = form.getValues("activityDate")
+  ) {
+    form.reset({ activityDate, projectEntries });
+    setHoursInput(hours);
+    setProjectSearchQuery({});
+  }
+
+  function startEditing(entry: TimesheetEntry, date?: Date) {
+    if (!editing) {
+      draft.current = {
+        entries: form.getValues("projectEntries"),
+        hours: hoursInput,
+      };
+    }
+    const department = departments.find((d) => d.id === entry.departmentId);
+    if (department) fetchProjectsForDepartment(department.code);
+    setEditing(entry);
+    showInForm(
+      [
+        {
+          currentWorkingDepartment: department?.code ?? "",
+          hoursSpent: entry.hours,
+          projectId: entry.projectId ? String(entry.projectId) : "",
+          taskDescription: entry.taskDescription ?? "",
+        },
+      ],
+      { 0: String(entry.hours) },
+      date
+    );
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function stopEditing() {
+    setEditing(null);
+    showInForm(draft.current?.entries ?? [BLANK_ENTRY], draft.current?.hours ?? {});
+    draft.current = null;
+  }
+
+  async function saveEdit(
+    entry: TimesheetEntry,
+    [values]: z.infer<typeof formSchema>["projectEntries"]
+  ) {
+    setIsSubmitting(true);
+    try {
+      await apiClient.patch(
+        API_PATHS.TIMESHEET_OWN_ENTRY_PATCH.replace("{entryId}", String(entry.id)),
+        {
+          projectId: parseInt(values.projectId, 10),
+          hours: values.hoursSpent,
+          activities: values.taskDescription,
+        }
+      );
+      toast.success("Entry updated");
+      clearTimesheetCache();
+      setRefreshMonthlyTick((prev) => prev + 1);
+      stopEditing();
+    } catch (error) {
+      toast.error("Failed to update entry", {
+        description: extractErrorMessage(error, "Please try again."),
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  // The Dashboard links here with the entry to edit.
+  const entryParam = searchParams.get("entry");
+  const openedEntryParam = useRef<string | null>(null);
+  useEffect(() => {
+    if (!entryParam || openedEntryParam.current === entryParam) return;
+    if (!departments.length || !monthlyTimesheets.length) return;
+    openedEntryParam.current = entryParam;
+
+    const day = monthlyTimesheets
+      .flatMap((sheet) => sheet.days)
+      .find((d) => d.timesheet?.entries.some((e) => String(e.id) === entryParam));
+    const entry = day?.timesheet?.entries.find((e) => String(e.id) === entryParam);
+    router.replace(day ? `/tracker?date=${day.date}` : "/tracker");
+
+    if (!day || !entry || !isStillOpen(day.timesheet?.editableUntil)) {
+      toast.error("This entry can no longer be edited");
+      return;
+    }
+    startEditing(entry, new Date(`${day.date}T00:00:00`));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entryParam, departments, monthlyTimesheets]);
+
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (editing) {
+      await saveEdit(editing, values.projectEntries);
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -464,21 +559,8 @@ export default function TrackerPage() {
         await refreshUser();
         setRefreshMonthlyTick(prev => prev + 1);
 
-        // Reset form to default values
-        form.reset({
-          activityDate: getISTBusinessDate(),
-          projectEntries: [
-            {
-              currentWorkingDepartment: "",
-              hoursSpent: 0,
-              projectId: "",
-              taskDescription: "",
-            },
-          ],
-        });
-        // Redirect to dashboard with date parameter (ISO) so dashboard can open & scroll to the exact day
-        const dateParam = format(values.activityDate, "yyyy-MM-dd");
-        router.push(`/?date=${dateParam}`);
+        // Stay on the day: what was submitted now shows above the empty form.
+        showInForm([BLANK_ENTRY], {}, values.activityDate);
       }
     } catch (error: any) {
       console.error("Error submitting activity tracker:", error);
@@ -533,15 +615,17 @@ export default function TrackerPage() {
 
   function handleProjectDepartmentChange(index: number, departmentCode: string) {
     form.setValue(`projectEntries.${index}.projectId`, "");
-    form.setValue(`projectEntries.${index}.hoursSpent`, 0, {
-      shouldDirty: true,
-      shouldValidate: true,
-    });
-    form.setValue(`projectEntries.${index}.taskDescription`, "", {
-      shouldDirty: true,
-      shouldValidate: true,
-    });
-    updateHoursInput(index, "");
+    if (!editing) {
+      form.setValue(`projectEntries.${index}.hoursSpent`, 0, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+      form.setValue(`projectEntries.${index}.taskDescription`, "", {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+      updateHoursInput(index, "");
+    }
     handleProjectSearchChange(index, "");
     fetchProjectsForDepartment(departmentCode);
   }
@@ -589,6 +673,40 @@ export default function TrackerPage() {
     });
   }
 
+  const selectedDate = form.watch("activityDate");
+  const selectedDay = selectedDate ? getDayData(selectedDate) : null;
+  const isAdmin = user?.roles?.some((role) =>
+    ["admin", "superadmin"].includes(role.toLowerCase().replace(/[_-]/g, ""))
+  );
+  const editableUntil = selectedDay?.timesheet?.editableUntil;
+  // Why nothing can be added to the chosen day. Admins can add to days that are closed.
+  const closedReason = editing
+    ? null
+    : selectedDate &&
+        getExistingHoursForDate(selectedDate) >= VALIDATION.MAX_TOTAL_HOURS_PER_DAY
+      ? `This day already has ${VALIDATION.MAX_TOTAL_HOURS_PER_DAY} hours, so nothing more can be added.`
+      : hasEntries(selectedDate) &&
+          editableUntil !== undefined &&
+          !isStillOpen(editableUntil) &&
+          !isAdmin
+        ? "This day is closed. Entries can be added and edited until 7:00 AM on the day after you first submit them."
+        : null;
+
+  // The project of the entry being edited, even if it isn't active any more.
+  const editingDept = departments.find((d) => d.id === editing?.departmentId)?.code;
+  const projectOptions =
+    editing?.projectId &&
+    editingDept &&
+    !projectsByDept[editingDept]?.some((p) => p.id === editing.projectId)
+      ? {
+          ...projectsByDept,
+          [editingDept]: [
+            ...(projectsByDept[editingDept] ?? []),
+            { id: editing.projectId, name: editing.projectName ?? "Current project", code: "" },
+          ],
+        }
+      : projectsByDept;
+
   return (
     <>
       <AppHeader crumbs={[{ label: "Activity Logger" }]} />
@@ -611,6 +729,8 @@ export default function TrackerPage() {
                 form={form}
                 onSubmit={onSubmit}
                 isSubmitting={isSubmitting}
+                canSubmit={!closedReason}
+                onCancelEdit={editing ? stopEditing : undefined}
               >
                 <ActivityDateSection
                   form={form}
@@ -618,23 +738,40 @@ export default function TrackerPage() {
                   setCalendarOpen={setCalendarOpen}
                   disableInvalidDates={disableInvalidDates}
                   remaining={user?.backfill?.remaining ?? 0}
+                  disabled={Boolean(editing)}
                 />
 
-                <ProjectEntriesSection
-                  form={form}
-                  fields={fields}
-                  fieldCount={fields.length}
-                  departments={departments}
-                  projectsByDept={projectsByDept}
-                  projectSearchQuery={projectSearchQuery}
-                  hoursInput={hoursInput}
-                  onDepartmentChange={handleProjectDepartmentChange}
-                  onProjectSearchChange={handleProjectSearchChange}
-                  onHoursInputChange={updateHoursInput}
-                  onHoursBlur={handleHoursBlur}
-                  onRemove={handleRemoveProjectEntry}
-                  onAdd={handleAddProjectEntry}
-                />
+                {selectedDay && (
+                  <SubmittedForDay
+                    day={selectedDay}
+                    editingId={editing?.id}
+                    onEdit={startEditing}
+                    onLeaveDeleted={() => setRefreshMonthlyTick((prev) => prev + 1)}
+                  />
+                )}
+
+                <div ref={formRef}>
+                  {closedReason ? (
+                    <p className="text-sm text-muted-foreground">{closedReason}</p>
+                  ) : (
+                    <ProjectEntriesSection
+                      form={form}
+                      fields={fields}
+                      fieldCount={fields.length}
+                      departments={departments}
+                      projectsByDept={projectOptions}
+                      projectSearchQuery={projectSearchQuery}
+                      hoursInput={hoursInput}
+                      onDepartmentChange={handleProjectDepartmentChange}
+                      onProjectSearchChange={handleProjectSearchChange}
+                      onHoursInputChange={updateHoursInput}
+                      onHoursBlur={handleHoursBlur}
+                      onRemove={handleRemoveProjectEntry}
+                      onAdd={handleAddProjectEntry}
+                      isEditing={Boolean(editing)}
+                    />
+                  )}
+                </div>
               </TrackerForm>
             </CardContent>
           </Card>

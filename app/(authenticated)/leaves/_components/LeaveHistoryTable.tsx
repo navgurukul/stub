@@ -5,6 +5,7 @@ import { format, parseISO } from "date-fns";
 import { Calendar as CalendarIcon, X, TreePalm } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LeaveRequest, LeaveBalanceItem, LeaveHistoryTableProps } from "@/lib/leave-types";
+import { DeleteOwnLeaveButton } from "@/app/_components/DeleteOwnLeaveButton";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -37,6 +38,7 @@ export function LeaveHistoryTable({
   leaveHistory,
   isLoading,
   balances,
+  onLeaveDeleted,
 }: LeaveHistoryTableProps) {
   // Filter state
   const [statusFilter, setStatusFilter] = useState("all");
@@ -409,7 +411,17 @@ export function LeaveHistoryTable({
                     </span>
                   </TableCell>
                   <TableCell className="px-4 py-3.5 text-right">
-                    {getStatusBadge(leave.state)}
+                    <div className="flex items-center justify-end gap-2">
+                      <DeleteOwnLeaveButton
+                        requestId={leave.id}
+                        leaveName={getDisplayLeaveTypeName(leave.leaveType.name)}
+                        startDate={leave.startDate}
+                        endDate={leave.endDate}
+                        deletableUntil={leave.deletableUntil}
+                        onDeleted={onLeaveDeleted}
+                      />
+                      {getStatusBadge(leave.state)}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))

@@ -46,6 +46,8 @@ export interface LeaveRequest {
   requestedAt: string;
   updatedAt: string;
   decidedByUserId: number | null;
+  /** Until when the employee can delete the request themselves, null when they can't. */
+  deletableUntil?: string | null;
 }
 
 export interface LeaveBalanceItem {
@@ -119,6 +121,7 @@ export interface LeaveHistoryTableProps {
   leaveHistory: LeaveRequest[];
   isLoading: boolean;
   balances: LeaveBalanceItem[];
+  onLeaveDeleted: () => void;
 }
 
 export interface AdminEmployeeLeaveBalanceTableProps {

@@ -9,7 +9,9 @@ import {
   Trash2,
   Loader2,
 } from "lucide-react";
+import { isStillOpen } from "@/lib/edit-window";
 import { cn } from "@/lib/utils";
+import { EditOwnEntryButton } from "./EditOwnEntryButton";
 import {
   Table,
   TableHeader,
@@ -52,6 +54,7 @@ interface ListViewComponentProps {
   handleCancelEdit: () => void;
   handleSaveEdit: (row: TimesheetRow, index: number) => void;
   handleDeleteEntry: (row: TimesheetRow, index: number) => void;
+  onEditOwnEntry?: (dateApi: string, entryId: number | string) => void;
   renderEmptyDayActions: (options: {
     dateApi?: string;
     layout?: "inline" | "stack";
@@ -90,6 +93,7 @@ export const ListViewComponent: React.FC<ListViewComponentProps> = ({
   handleCancelEdit,
   handleSaveEdit,
   handleDeleteEntry,
+  onEditOwnEntry,
   renderEmptyDayActions,
   getProjectPill,
   getProjectPillClassName,
@@ -99,6 +103,16 @@ export const ListViewComponent: React.FC<ListViewComponentProps> = ({
   getRowKey,
   highlightedDateApi,
 }) => {
+  const ownEditButton = (row: TimesheetRow) =>
+    !isTeamMode &&
+    onEditOwnEntry &&
+    row.dateApi &&
+    row.entryId !== undefined &&
+    isStillOpen(row.editableUntil) ? (
+      <EditOwnEntryButton onClick={() => onEditOwnEntry(row.dateApi!, row.entryId!)} />
+    ) : null;
+  const showOwnActions = timesheetRows.some((row) => ownEditButton(row) !== null);
+
   return (
     <>
       {/* Desktop Table */}
@@ -125,7 +139,7 @@ export const ListViewComponent: React.FC<ListViewComponentProps> = ({
               <TableHead className="whitespace-nowrap w-40">
                 Created At
               </TableHead>
-              {isTeamMode && canManageTeamEntries && (
+              {((isTeamMode && canManageTeamEntries) || showOwnActions) && (
                 <TableHead className="whitespace-nowrap w-32 text-center">
                   Actions
                 </TableHead>
@@ -447,6 +461,11 @@ export const ListViewComponent: React.FC<ListViewComponentProps> = ({
                       "-"
                     )}
                   </TableCell>
+                  {showOwnActions && (
+                    <TableCell className="px-3 py-2.5 text-center">
+                      {ownEditButton(row)}
+                    </TableCell>
+                  )}
                   {isTeamMode && canManageTeamEntries && (
                     <TableCell className="px-3 py-2.5 text-center">
                       {canManageEntry ? (
@@ -616,12 +635,13 @@ export const ListViewComponent: React.FC<ListViewComponentProps> = ({
                     </p>
                   )}
                 </div>
-                <div className="text-right">
+                <div className="flex items-center gap-2 text-right">
                   <p className="text-xl font-bold text-foreground">
                     {row.isLeave
                       ? "-"
                       : `${row.hours}h`}
                   </p>
+                  {ownEditButton(row)}
                 </div>
               </div>
               <div className="space-y-0.5">

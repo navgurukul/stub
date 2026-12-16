@@ -22,6 +22,7 @@ export function ProjectEntriesSection({
   onHoursBlur,
   onRemove,
   onAdd,
+  isEditing = false,
 }: ProjectEntriesSectionProps) {
   return (
     <div className="space-y-4">
@@ -44,6 +45,7 @@ export function ProjectEntriesSection({
           onHoursInputChange={onHoursInputChange}
           onHoursBlur={onHoursBlur}
           onRemove={onRemove}
+          isEditing={isEditing}
         />
       ))}
 
@@ -57,10 +59,12 @@ export function ProjectEntriesSection({
         </Alert>
       )}
 
-      <Button type="button" variant="outline" size="lg" onClick={onAdd}>
-        <Plus className="mr-2 h-4 w-4" />
-        Add Another Project Activity
-      </Button>
+      {!isEditing && (
+        <Button type="button" variant="outline" size="lg" onClick={onAdd}>
+          <Plus className="mr-2 h-4 w-4" />
+          Add Another Project Activity
+        </Button>
+      )}
     </div>
   );
 }
