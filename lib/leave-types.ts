@@ -44,10 +44,10 @@ export interface LeaveRequest {
   hours: number;
   reason: string;
   requestedAt: string;
-  updatedAt: string;
-  decidedByUserId: number | null;
   /** Until when the employee can delete the request themselves, null when they can't. */
   deletableUntil?: string | null;
+  updatedAt: string;
+  decidedByUserId: number | null;
 }
 
 export interface LeaveBalanceItem {
