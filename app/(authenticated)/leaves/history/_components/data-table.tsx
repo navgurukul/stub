@@ -81,7 +81,7 @@ export function DataTable<TData, TValue>({
   const table = useReactTable({
     data,
     columns,
-    // By leave, not by position: a row's tick boxes must not pass to another leave on reload.
+    // By leave, not by position: a selected row must stay the same leave when the list reloads.
     getRowId: (row) => String((row as { id: number }).id),
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
@@ -105,6 +105,11 @@ export function DataTable<TData, TValue>({
   const selectedRows = table.getFilteredSelectedRowModel().rows;
   const hasSelectedRows = selectedRows.length > 0;
 
+  const closeBulkApproveDialog = () => {
+    setIsBulkApproveDialogOpen(false);
+    setIsBulkPolicyAcknowledged(false);
+  };
+
   const handleBulkApprove = async () => {
     const requestIds = selectedRows.map((row) => (row.original as { id: number }).id);
     setIsBulkApproving(true);
@@ -121,16 +126,15 @@ export function DataTable<TData, TValue>({
           .filter(Boolean)
           .join(" "),
       });
+      closeBulkApproveDialog();
       table.resetRowSelection();
       if (onUpdate) {
         onUpdate();
       }
-      return true;
     } catch (error) {
       toast.error("Failed to approve leave requests", {
         description: extractErrorMessage(error, "Unable to approve the selected requests. Please try again."),
       });
-      return false;
     } finally {
       setIsBulkApproving(false);
     }
@@ -186,9 +190,8 @@ export function DataTable<TData, TValue>({
             <Dialog
               open={isBulkApproveDialogOpen}
               onOpenChange={(open) => {
-                setIsBulkApproveDialogOpen(open);
                 if (!open) {
-                  setIsBulkPolicyAcknowledged(false);
+                  closeBulkApproveDialog();
                 }
               }}
             >
@@ -231,7 +234,7 @@ export function DataTable<TData, TValue>({
                 <DialogFooter>
                   <Button
                     variant="neutral"
-                    onClick={() => setIsBulkApproveDialogOpen(false)}
+                    onClick={closeBulkApproveDialog}
                     disabled={isBulkApproving}
                   >
                     Cancel
@@ -239,13 +242,7 @@ export function DataTable<TData, TValue>({
                   <Button
                     variant="default"
                     disabled={!isBulkPolicyAcknowledged || isBulkApproving}
-                    onClick={async () => {
-                      const isApproved = await handleBulkApprove();
-                      if (isApproved) {
-                        setIsBulkApproveDialogOpen(false);
-                        setIsBulkPolicyAcknowledged(false);
-                      }
-                    }}
+                    onClick={handleBulkApprove}
                   >
                     {isBulkApproving ? (
                       <>

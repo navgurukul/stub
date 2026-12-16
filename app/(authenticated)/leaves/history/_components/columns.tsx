@@ -156,15 +156,14 @@ function ActionsCell({
           ? `${waiting} to approve the leave for ${leave.user.name}.`
           : `Leave request for ${leave.user.name} has been approved.`,
       });
+      closeConfirmation();
       if (onUpdate) {
         onUpdate();
       }
-      return true;
     } catch (error) {
       toast.error("Failed to approve leave request", {
         description: extractErrorMessage(error, "Unable to approve the leave request. Please try again."),
       });
-      return false;
     } finally {
       setIsApproving(false);
     }
@@ -177,6 +176,7 @@ function ActionsCell({
       toast.success("Leave request rejected", {
         description: `Leave request for ${leave.user.name} has been rejected.`,
       });
+      closeConfirmation();
       if (onUpdate) {
         onUpdate();
       }
@@ -500,7 +500,9 @@ function ActionsCell({
       <Dialog
         open={confirmingAction !== null}
         onOpenChange={(open) => {
-          if (!open) closeConfirmation();
+          if (!open) {
+            closeConfirmation();
+          }
         }}
       >
         <div className="flex gap-2">
@@ -579,15 +581,7 @@ function ActionsCell({
               variant="default"
               disabled={!isPolicyAcknowledged || isApproving || isRejecting}
               className={confirmingAction === "reject" ? "bg-red-600 hover:bg-red-700 text-white" : ""}
-              onClick={async () => {
-                if (confirmingAction === "approve") {
-                  const success = await handleApprove();
-                  if (success) closeConfirmation();
-                } else if (confirmingAction === "reject") {
-                  await handleReject();
-                  closeConfirmation();
-                }
-              }}
+              onClick={confirmingAction === "reject" ? handleReject : handleApprove}
             >
               {isApproving || isRejecting ? (
                 <>
