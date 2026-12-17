@@ -30,36 +30,8 @@ import apiClient from "@/lib/api-client";
 import { toast } from "sonner";
 import { Spinner } from "@/components/ui/spinner";
 import { extractErrorMessage } from "@/lib/utils";
-
-export type LeaveRequest = {
-  id: number;
-  user: {
-    id: number;
-    name: string;
-    email: string;
-  };
-  managerId: number;
-  leaveType: {
-    id: number;
-    name: string;
-    code: string;
-  };
-  state: "pending" | "approved" | "rejected";
-  startDate: string;
-  endDate: string;
-  durationType: "full_day" | "half_day";
-  halfDaySegment: "first_half" | "second_half" | null;
-  hours: number;
-  requestedAt: string;
-  updatedAt: string;
-  decidedByUserId: number | null;
-};
-
-type LeaveTypeOption = {
-  id: number;
-  name: string;
-  code?: string;
-};
+import type { LeaveRequest, LeaveTypeOption } from "@/lib/leave-types";
+import { isCompOffLeaveType } from "@/lib/leave-helpers";
 
 const formatDuration = (leave: LeaveRequest) => {
   if (leave.durationType === "half_day") {
@@ -87,10 +59,10 @@ function ActionsCell({
   hasMultipleSelectedRows?: boolean;
 }) {
   const [isApproving, setIsApproving] = useState(false);
-  const [isApproveDialogOpen, setIsApproveDialogOpen] = useState(false);
+  const [isRejecting, setIsRejecting] = useState(false);
+  const [confirmingAction, setConfirmingAction] = useState<"approve" | "reject" | null>(null);
   const [isPolicyAcknowledged, setIsPolicyAcknowledged] = useState(false);
   const leavePolicyUrl = process.env.NEXT_PUBLIC_LEAVE_POLICY_URL?.trim() ?? "";
-  const [isRejecting, setIsRejecting] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -127,12 +99,12 @@ function ActionsCell({
 
         const mapped = Array.isArray(source)
           ? source
-              .map((type: any) => ({
-                id: Number(type?.id),
-                name: String(type?.name ?? ""),
-                code: type?.code ? String(type.code) : undefined,
-              }))
-              .filter((type) => Number.isFinite(type.id) && type.id > 0 && type.name)
+            .map((type: any) => ({
+              id: Number(type?.id),
+              name: String(type?.name ?? ""),
+              code: type?.code ? String(type.code) : undefined,
+            }))
+            .filter((type) => Number.isFinite(type.id) && type.id > 0 && type.name)
           : [];
 
         if (isMounted) {
@@ -169,6 +141,11 @@ function ActionsCell({
     setHalfDaySegment(leave.halfDaySegment ?? "");
   };
 
+  const closeConfirmation = () => {
+    setConfirmingAction(null);
+    setIsPolicyAcknowledged(false);
+  };
+
   const handleApprove = async () => {
     setIsApproving(true);
     try {
@@ -176,16 +153,14 @@ function ActionsCell({
       toast.success("Leave request approved", {
         description: `Leave request for ${leave.user.name} has been approved.`,
       });
+      closeConfirmation();
       if (onUpdate) {
         onUpdate();
       }
-      return true;
     } catch (error) {
-      console.error("Error approving leave request:", error);
       toast.error("Failed to approve leave request", {
         description: extractErrorMessage(error, "Unable to approve the leave request. Please try again."),
       });
-      return false;
     } finally {
       setIsApproving(false);
     }
@@ -198,11 +173,11 @@ function ActionsCell({
       toast.success("Leave request rejected", {
         description: `Leave request for ${leave.user.name} has been rejected.`,
       });
+      closeConfirmation();
       if (onUpdate) {
         onUpdate();
       }
     } catch (error) {
-      console.error("Error rejecting leave request:", error);
       toast.error("Failed to reject leave request", {
         description: extractErrorMessage(error, "Unable to reject the leave request. Please try again."),
       });
@@ -313,7 +288,9 @@ function ActionsCell({
   const isDisabled = isLoading || isBulkOperationInProgress || isDeleting;
   const canShowPendingActions = leave.state === "pending";
   const canShowApprovedDelete =
-    leave.state === "approved" && Boolean(canDeleteApprovedRequests);
+    leave.state === "approved" &&
+    Boolean(canDeleteApprovedRequests) &&
+    !isCompOffLeaveType(leave.leaveType);
 
   if (hasMultipleSelectedRows || (!canShowPendingActions && !canShowApprovedDelete)) {
     return null;
@@ -372,7 +349,7 @@ function ActionsCell({
 
   return (
     <div className="flex gap-2">
-      {canEditPendingRequests && (
+      {canEditPendingRequests && !isCompOffLeaveType(leave.leaveType) && (
         <Dialog
           open={isEditOpen}
           onOpenChange={(open) => {
@@ -518,33 +495,47 @@ function ActionsCell({
         </Dialog>
       )}
       <Dialog
-        open={isApproveDialogOpen}
+        open={confirmingAction !== null}
         onOpenChange={(open) => {
-          setIsApproveDialogOpen(open);
           if (!open) {
-            setIsPolicyAcknowledged(false);
+            closeConfirmation();
           }
         }}
       >
-        <DialogTrigger asChild>
+        <div className="flex gap-2">
           <Button
             variant="default"
             disabled={isDisabled}
+            onClick={() => setConfirmingAction("approve")}
             size="xs"
-            title={isBulkOperationInProgress ? "Bulk operation in progress" : ""}
+            title={isBulkOperationInProgress ? "Bulk operation in progress" : "Approve leave"}
           >
             {isApproving ? <Spinner /> : <Check />}
           </Button>
-        </DialogTrigger>
+
+          <Button
+            variant="neutral"
+            onClick={() => setConfirmingAction("reject")}
+            disabled={isDisabled}
+            size="xs"
+            className="text-red-600 hover:bg-red-50 border-red-200"
+            title={isBulkOperationInProgress ? "Bulk operation in progress" : "Reject leave"}
+          >
+            {isRejecting ? <Spinner /> : <X />}
+          </Button>
+        </div>
+
         <DialogContent className="sm:max-w-[460px] [&_[data-slot=dialog-close]>svg]:text-red-600">
-          <DialogTitle className="sr-only">Approve Leave Request</DialogTitle>
+          <DialogTitle className="sr-only">
+            {confirmingAction === "approve" ? "Approve" : "Reject"} Leave Request
+          </DialogTitle>
 
           <div className="flex items-start gap-3 py-1">
             <Checkbox
               id={`leave-policy-ack-${leave.id}`}
               checked={isPolicyAcknowledged}
               onCheckedChange={(checked) => setIsPolicyAcknowledged(checked === true)}
-              disabled={isApproving}
+              disabled={isApproving || isRejecting}
             />
             <Label
               htmlFor={`leave-policy-ack-${leave.id}`}
@@ -573,43 +564,28 @@ function ActionsCell({
           <DialogFooter>
             <Button
               variant="neutral"
-              onClick={() => setIsApproveDialogOpen(false)}
-              disabled={isApproving}
+              onClick={closeConfirmation}
+              disabled={isApproving || isRejecting}
             >
               Cancel
             </Button>
             <Button
               variant="default"
-              disabled={!isPolicyAcknowledged || isApproving}
-              onClick={async () => {
-                const isApproved = await handleApprove();
-                if (isApproved) {
-                  setIsApproveDialogOpen(false);
-                  setIsPolicyAcknowledged(false);
-                }
-              }}
+              disabled={!isPolicyAcknowledged || isApproving || isRejecting}
+              className={confirmingAction === "reject" ? "bg-red-600 hover:bg-red-700 text-white" : ""}
+              onClick={confirmingAction === "reject" ? handleReject : handleApprove}
             >
-              {isApproving ? (
+              {isApproving || isRejecting ? (
                 <>
-                  <Spinner className="mr-2 h-4 w-4" /> Approving...
+                  <Spinner className="mr-2 h-4 w-4" /> {confirmingAction === "approve" ? "Approving..." : "Rejecting..."}
                 </>
               ) : (
-                "Approve"
+                confirmingAction === "approve" ? "Approve" : "Reject"
               )}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Button
-        variant="neutral"
-        onClick={handleReject}
-        disabled={isDisabled}
-        size="xs"
-        className="text-red-600 hover:bg-red-50 border-red-200"
-        title={isBulkOperationInProgress ? "Bulk operation in progress" : ""}
-      >
-        {isRejecting ? <Spinner /> : <X />}
-      </Button>
     </div>
   );
 }

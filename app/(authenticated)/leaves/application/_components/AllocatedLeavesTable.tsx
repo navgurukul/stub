@@ -9,25 +9,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { LoadingState } from "./LoadingState";
-
-export interface AllocatedLeave {
-  leaveType: string;
-  balance: number;
-  booked: number;
-  pending: number;
-  allocated: number;
-}
-
-interface AllocatedLeavesTableProps {
-  leaves: AllocatedLeave[];
-  isLoading?: boolean;
-}
+import type { AllocatedLeave, AllocatedLeavesTableProps } from "@/lib/leave-types";
+import { LEAVE_TYPE_PRIORITY } from "@/lib/leave-helpers";
 
 export function AllocatedLeavesTable({ leaves, isLoading = false }: AllocatedLeavesTableProps) {
   if (isLoading) {
     return <LoadingState />;
   }
-  const priority = ["casual leave", "wellness leave"];
+  const priority = LEAVE_TYPE_PRIORITY;
 
   const sortedLeaves = [...leaves].sort((a, b) => {
     const aKey = (a.leaveType || "").toLowerCase().trim();

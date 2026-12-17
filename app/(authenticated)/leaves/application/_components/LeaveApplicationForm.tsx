@@ -52,6 +52,7 @@ import {
   LeaveTypeResponse,
   LeaveApplicationFormProps,
 } from "@/lib/leave-timesheet-validator";
+import { LEAVE_TYPE_PRIORITY } from "@/lib/leave-helpers";
 
 
 const formSchema = z
@@ -344,7 +345,7 @@ export function LeaveApplicationForm({
     }
   }
 
-  const priority = ["casual leave", "wellness leave"];
+  const priority = LEAVE_TYPE_PRIORITY;
 
   const sortedLeaveTypes = [...leaveTypes].sort((a, b) => {
     const aKey = (a.name || "").toLowerCase().trim();

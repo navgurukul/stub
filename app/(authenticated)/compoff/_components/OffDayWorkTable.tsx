@@ -127,7 +127,8 @@ export function OffDayWorkTable({
       </div>
 
       <div className="offday-dashboard-note text-xs p-3 bg-secondary-background/50 rounded-lg border border-border">
-        Your comp-off will expire within one month from your work date.
+        Use a comp-off within 3 months of the day you worked. Work before 1 January 2027 follows the
+        earlier rule of 60 days.
       </div>
 
       <div className="offday-table-shell overflow-x-auto rounded-lg">
@@ -136,10 +137,10 @@ export function OffDayWorkTable({
             <TableRow className="offday-table-head">
               {showEmployee && <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-inherit">Employee</TableHead>}
               <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-inherit">Work Date</TableHead>
+              <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-inherit">Expiry Date</TableHead>
               <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-inherit">Holiday</TableHead>
               <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-inherit">Duration</TableHead>
               <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-inherit">Timesheet</TableHead>
-              <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-inherit">Credited</TableHead>
               <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-inherit">Availed On</TableHead>
               <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-inherit">Status</TableHead>
             </TableRow>
@@ -176,10 +177,10 @@ export function OffDayWorkTable({
                       </TableCell>
                     )}
                     <TableCell className="px-4 py-3.5 whitespace-nowrap text-foreground">{row.workDate}</TableCell>
+                    <TableCell className="px-4 py-3.5 whitespace-nowrap text-foreground">{row.expiresOn}</TableCell>
                     <TableCell className="px-4 py-3.5 text-foreground">{row.holidayType}</TableCell>
                     <TableCell className="px-4 py-3.5 text-foreground">{row.rmRequest}</TableCell>
                     <TableCell className="px-4 py-3.5 text-foreground">{row.timesheet}</TableCell>
-                    <TableCell className="px-4 py-3.5 text-foreground">{row.credited}</TableCell>
                     <TableCell className="px-4 py-3.5 text-foreground">{row.availedOn ?? "—"}</TableCell>
                     <TableCell className="px-4 py-3.5">
                       <span className={meta.className}>{meta.label}</span>
