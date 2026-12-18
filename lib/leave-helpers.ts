@@ -1,10 +1,5 @@
 /** The order leave types are listed in. All others follow alphabetically. */
-export const LEAVE_TYPE_PRIORITY = [
-  "privilege leave",
-  "intern leave",
-  "casual leave",
-  "wellness leave",
-];
+export const LEAVE_TYPE_PRIORITY = ["casual leave", "wellness leave"];
 
 export const formatLeaveDaysValue = (days: number) => {
   const normalized = Math.round((days + Number.EPSILON) * 100) / 100;
@@ -45,8 +40,6 @@ export const getLeaveCategory = (leaveCode?: string, leaveName?: string) => {
     .toLowerCase();
 
   const isEarnedLeave =
-    normalizedCode === "PL" ||
-    normalizedCode === "INTERN" ||
     normalizedCode === "CL" ||
     normalizedCode === "WL" ||
     normalizedName === "comp off" ||
