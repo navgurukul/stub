@@ -98,7 +98,7 @@ export default function LeaveHistoryPage() {
       const response = await apiClient.get(endpoint);
       const data = Array.isArray(response.data) ? response.data : [];
 
-      const excluded = ["Privilege Leave", "Intern Leave", "Wellness Leave", "Casual Leave"];
+      const excluded = ["Wellness Leave", "Casual Leave"];
 
       let records = data.filter((rec: any) => !excluded.includes(rec.leaveType?.name));
 
