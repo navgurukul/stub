@@ -127,8 +127,7 @@ export function OffDayWorkTable({
       </div>
 
       <div className="offday-dashboard-note text-xs p-3 bg-secondary-background/50 rounded-lg border border-border">
-        Use a comp-off within 3 months of the day you worked. Work before 1 January 2027 follows the
-        earlier rule of 60 days.
+        Your comp-off will expire within one month from your work date.
       </div>
 
       <div className="offday-table-shell overflow-x-auto rounded-lg">
