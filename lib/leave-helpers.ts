@@ -1,22 +1,6 @@
 /** The order leave types are listed in. All others follow alphabetically. */
 export const LEAVE_TYPE_PRIORITY = ["casual leave", "wellness leave"];
 
-const FIRST_BLOCKED_LEAVE_DATE = new Date(2027, 0, 1);
-export const LEAVE_APPLICATION_CUTOFF_MESSAGE =
-  "Leave applications for 2027 are not available until January 1, 2027.";
-
-// Keep 2027 unavailable until local midnight starts that year.
-export function isLeaveApplicationDateBlockedByCutoff(date: Date) {
-  return (
-    date.getFullYear() === FIRST_BLOCKED_LEAVE_DATE.getFullYear() &&
-    new Date() < FIRST_BLOCKED_LEAVE_DATE
-  );
-}
-
-export function isLeaveApplicationDateDisabled(date: Date) {
-  return date < new Date(1900, 0, 1) || isLeaveApplicationDateBlockedByCutoff(date);
-}
-
 export const formatLeaveDaysValue = (days: number) => {
   const normalized = Math.round((days + Number.EPSILON) * 100) / 100;
   return Number.isInteger(normalized)
