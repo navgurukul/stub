@@ -52,11 +52,7 @@ import {
   LeaveTypeResponse,
   LeaveApplicationFormProps,
 } from "@/lib/leave-timesheet-validator";
-import {
-  isLeaveApplicationDateBlockedByCutoff,
-  LEAVE_APPLICATION_CUTOFF_MESSAGE,
-  LEAVE_TYPE_PRIORITY,
-} from "@/lib/leave-helpers";
+import { LEAVE_TYPE_PRIORITY } from "@/lib/leave-helpers";
 
 
 const formSchema = z
@@ -75,23 +71,6 @@ const formSchema = z
   .refine((data) => data.endDate >= data.startDate, {
     message: "End date must be on or after the start date.",
     path: ["endDate"],
-  })
-  .superRefine((data, ctx) => {
-    // Prevent prefilled or otherwise bypassed 2027 dates from being submitted.
-    if (isLeaveApplicationDateBlockedByCutoff(data.startDate)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: LEAVE_APPLICATION_CUTOFF_MESSAGE,
-        path: ["startDate"],
-      });
-    }
-    if (isLeaveApplicationDateBlockedByCutoff(data.endDate)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: LEAVE_APPLICATION_CUTOFF_MESSAGE,
-        path: ["endDate"],
-      });
-    }
   });
 
 
@@ -117,8 +96,6 @@ export function LeaveApplicationForm({
   const disabledDates = (date: Date) => {
     // Disable dates before 1900 as a sanity guard
     if (date < new Date(1900, 0, 1)) return true;
-    // Apply the temporary 2027 restriction without blocking non-working days.
-    if (isLeaveApplicationDateBlockedByCutoff(date)) return true;
     return false;
   };
 

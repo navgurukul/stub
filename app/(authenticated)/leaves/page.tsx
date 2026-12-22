@@ -96,9 +96,6 @@ import {
   LEAVE_TYPE_PRIORITY,
   formatLeaveDaysValue,
   isCompOffLeaveType,
-  isLeaveApplicationDateBlockedByCutoff,
-  LEAVE_APPLICATION_CUTOFF_MESSAGE,
-  isLeaveApplicationDateDisabled,
   getDisplayLeaveTypeName,
   getLeaveCategory,
 } from "@/lib/leave-helpers";
@@ -243,21 +240,6 @@ export default function LeavesPage() {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: "End date must be on or after the start date.",
-          path: ["endDate"],
-        });
-      }
-      // Prevent prefilled or otherwise bypassed 2027 dates from being submitted.
-      if (data.startDate && isLeaveApplicationDateBlockedByCutoff(data.startDate)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: LEAVE_APPLICATION_CUTOFF_MESSAGE,
-          path: ["startDate"],
-        });
-      }
-      if (data.endDate && isLeaveApplicationDateBlockedByCutoff(data.endDate)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: LEAVE_APPLICATION_CUTOFF_MESSAGE,
           path: ["endDate"],
         });
       }
@@ -2364,7 +2346,7 @@ export default function LeavesPage() {
                                           defaultMonth={adminLeaveDateRange?.from}
                                           selected={adminLeaveDateRange?.from}
                                           onSelect={handleAdminSingleDateSelect}
-                                          disabled={isLeaveApplicationDateDisabled}
+                                          disabled={(date) => date < new Date(1900, 0, 1)}
                                           initialFocus
                                         />
                                       ) : (
@@ -2377,7 +2359,7 @@ export default function LeavesPage() {
                                             if (range?.from && range?.to) setIsAdminDatePickerOpen(false);
                                           }}
                                           numberOfMonths={2}
-                                          disabled={isLeaveApplicationDateDisabled}
+                                          disabled={(date) => date < new Date(1900, 0, 1)}
                                           initialFocus
                                         />
                                       )}
