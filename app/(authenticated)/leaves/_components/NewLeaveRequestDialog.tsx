@@ -58,7 +58,12 @@ import {
   FileUploadFieldProps,
   NewLeaveRequestDialogProps,
 } from "@/lib/leave-types";
-import { LEAVE_TYPE_PRIORITY } from "@/lib/leave-helpers";
+import {
+  isLeaveApplicationDateBlockedByCutoff,
+  isLeaveApplicationDateDisabled,
+  LEAVE_APPLICATION_CUTOFF_MESSAGE,
+  LEAVE_TYPE_PRIORITY,
+} from "@/lib/leave-helpers";
 
 const getFileSizeError = (file: File): string | null => {
   const isPdf =
@@ -118,6 +123,21 @@ const formSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: "End date must be on or after the start date.",
+        path: ["endDate"],
+      });
+    }
+    // Prevent prefilled or otherwise bypassed 2027 dates from being submitted.
+    if (data.startDate && isLeaveApplicationDateBlockedByCutoff(data.startDate)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: LEAVE_APPLICATION_CUTOFF_MESSAGE,
+        path: ["startDate"],
+      });
+    }
+    if (data.endDate && isLeaveApplicationDateBlockedByCutoff(data.endDate)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: LEAVE_APPLICATION_CUTOFF_MESSAGE,
         path: ["endDate"],
       });
     }
@@ -628,11 +648,6 @@ export function NewLeaveRequestDialog({
       form.setValue("startDate", undefined as any, { shouldValidate: true, shouldDirty: true });
       form.setValue("endDate", undefined as any, { shouldValidate: true, shouldDirty: true });
     }
-  };
-
-  const disabledDates = (date: Date) => {
-    if (date < new Date(1900, 0, 1)) return true;
-    return false;
   };
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
@@ -1159,7 +1174,7 @@ export function NewLeaveRequestDialog({
                           defaultMonth={dateRange?.from}
                           selected={dateRange?.from}
                           onSelect={handleSingleDateSelect}
-                          disabled={disabledDates}
+                          disabled={isLeaveApplicationDateDisabled}
                           initialFocus
                         />
                       ) : (
@@ -1174,7 +1189,7 @@ export function NewLeaveRequestDialog({
                             }
                           }}
                           numberOfMonths={2}
-                          disabled={disabledDates}
+                          disabled={isLeaveApplicationDateDisabled}
                           initialFocus
                         />
                       )}
